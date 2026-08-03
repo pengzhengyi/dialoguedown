@@ -160,14 +160,20 @@ core dependency.
 One focused module in the core, mirroring the other stages' shape (`IScriptTranspiler`,
 `IScriptDesugarer`, `ISemanticAnalyzer`):
 
-- **`IDialogueGraphBuilder`** — the stage seam: `DialogueGraph Build(SemanticModel model,
-  DiagnosticsContext context)`. The builder emits no diagnostics today, but every sibling
-  stage takes the context, so the seam is threaded in now (reserved for planned reachability
-  and cycle diagnostics) rather than bolted on with a later signature change.
-  A `DialogueGraphBuilder` walks the semantic model and assembles the graph.
+- **`IDialogueGraphBuilder`** — the stage seam:
+  `Build(SemanticModel, DiagnosticsContext)`. `DialogueGraphBuilder` creates an empty draft,
+  runs its ordered build passes, and freezes the result.
+- **Build passes** — one `IGraphBuildPass` per graph concern. `NodeCreationPass` maps semantic
+  blocks to node drafts; `SuccessionPass` wires reading-order fall-through. Diverts, choices,
+  conditions, regions, and detours each land as another pass rather than growing the
+  orchestrator.
+- **`GraphDraft`** — the mutable construction boundary. Passes add node drafts and edges and
+  set `Entry`/`End`; `Freeze` validates the completed topology and creates the immutable graph.
+- **Node-id strategy** — `INodeIdBuilderFactory` creates one incremental, caching
+  `INodeIdBuilder` per graph build. The default `IndexNodeIdBuilder` assigns sequential ids;
+  `Freeze` produces the final `NodeIdMap`.
 - **The IR types** — the immutable `DialogueGraph` and its node, edge, and region
-  records, in the `DialogueDown.Graph` namespace. These replace the earlier primitive
-  `INode`/`IEdge` sketch, which predates the semantic model.
+  records, in the `DialogueDown.Graph` namespace.
 
 Because the node payload reuses the AST and semantic model (see the
 [node-payload decision](#key-design-decisions)), `DialogueDown.Graph` is **a late
@@ -190,6 +196,31 @@ readonly record struct RegionId(int Value);
 // A `Node(NodeId)` lookup is backed by an id-keyed dictionary, so the id is a handle, not an index.
 sealed class DialogueGraph(
     IReadOnlyList<DialogueNode> Nodes, NodeId Entry, NodeId End, RegionTree Regions);
+
+// ── Construction ── mutability is confined to one draft; ordered passes populate it.
+sealed class GraphDraft {
+    NodeId? Entry { get; set; }
+    NodeId? End { get; set; }
+    NodeId AddBlock(ScriptBlock block, Func<NodeId, NodeDraft> createDraft);
+    NodeId AddEnd();
+    void AddEdge(NodeId source, Edge edge);
+    DialogueGraph Freeze(); // validates Entry, End, ids, and every edge target
+}
+interface IGraphBuildPass {
+    void Apply(GraphDraft draft, SemanticModel model, DiagnosticsContext context);
+}
+abstract class GraphBuildPass : IGraphBuildPass {
+    // Guards shared inputs, then calls ApplyCore for the concrete construction concern.
+}
+
+// ── Identity strategy ── one stateful builder per graph build.
+interface INodeIdBuilderFactory { INodeIdBuilder Create(); }
+interface INodeIdBuilder {
+    NodeId Add(ScriptBlock block); // assign once; return the memorized id thereafter
+    NodeId AddEnd();
+    NodeId Of(ScriptBlock block);
+    NodeIdMap Freeze();
+}
 
 // ── Nodes ── one per block; content plus ordered outgoing edges. Payload reuses the
 //    semantic model and AST (bind, don't copy): a resolved SpeakerSymbol, the line's
@@ -223,19 +254,23 @@ enum RegionKind { Scene, Branch, File }              // v1 emits Scene; Branch a
 
 ### Lowering flow
 
-The builder walks the scene tree in **document order** (the pre-order of the heading
-outline), emits a node per block wiring `Succession` to the next block, then turns each
-jump's resolution into a `Divert`. Scenes become the region overlay.
+The builder creates one draft with a fresh id strategy, then runs ordered passes over it.
+`NodeCreationPass` walks the scene tree in **document order** (the pre-order of the heading
+outline) and adds the nodes. `SuccessionPass` wires each block to the next. Later passes add
+diverts, choices, conditions, regions, and detours without changing the orchestrator. The
+draft validates and freezes once all passes have run.
 
 ```mermaid
 flowchart LR
   SM["SemanticModel<br/>(scene tree · jumps · speakers)"] --> B["DialogueGraphBuilder"]
-  B --> N["flat nodes + succession edges"]
-  B --> J["jump resolutions → divert edges"]
-  B --> R["scene tree → Scene regions"]
-  N --> G["DialogueGraph"]
-  J --> G
-  R --> G
+  B --> ID["fresh INodeIdBuilder"]
+  ID --> D["empty GraphDraft"]
+  B --> P1["1 · NodeCreationPass"]
+  P1 --> P2["2 · SuccessionPass"]
+  P2 --> PX["3…n · Divert / Choice / Condition / Region passes"]
+  D --> P1
+  PX --> F["GraphDraft.Freeze"]
+  F --> G["immutable DialogueGraph"]
 ```
 
 A divert crosses region boundaries with no ceremony — it is a node id, and the region
@@ -261,8 +296,14 @@ flowchart LR
 | Type / seam | Responsibility | Collaborators |
 | --- | --- | --- |
 | `IDialogueGraphBuilder` | The stage seam: `SemanticModel` → `DialogueGraph`. | `ScriptCompiler`, DI |
-| `DialogueGraphBuilder` | Maps each script block to its graph node in document order; emits succession/divert edges and Scene regions, resolving every target through the id map. | `SemanticModel`, `INodeIdBuilder`, `Scene.DocumentOrder` |
-| `INodeIdBuilder` | Strategy that assigns a `NodeId` to each block and the End node (a `NodeIdMap`). `IndexNodeIdBuilder` numbers by document position; a source-derived strategy for incremental/JIT plugs in here. | `NodeIdMap` |
+| `DialogueGraphBuilder` | Thin orchestrator: creates a fresh id builder and graph draft, runs the build passes in order, then freezes. | `INodeIdBuilderFactory`, `IGraphBuildPass`, `GraphDraft` |
+| `GraphDraft` / `NodeDraft` | Mutable construction state: typed node drafts, accumulated edges, `Entry`, and `End`; validates all references and freezes to the immutable graph. | `INodeIdBuilder` |
+| `EndNodeDraft` / `LineNodeDraft` | Own the construction data and freeze rule for one node kind, isolating node payload mapping from graph topology passes. | `EndNode`, `LineNode` |
+| `IGraphBuildPass` / `GraphBuildPass` | One pluggable construction concern over the whole draft; the base class owns shared argument guards. | `GraphDraft`, `SemanticModel` |
+| `NodeCreationPass` | Maps document-order semantic blocks to node drafts and creates the End node. | `Scene.DocumentOrder`, `SpeakerTable` |
+| `SuccessionPass` | Adds reading-order succession edges after all nodes have ids. | `GraphDraft` |
+| `INodeIdBuilderFactory` | Creates an isolated id-builder session for one graph compilation. | `INodeIdBuilder` |
+| `INodeIdBuilder` | Incrementally assigns and caches block ids, then freezes to a `NodeIdMap`. `IndexNodeIdBuilder` assigns by handling order. | `NodeIdMap` |
 | `DialogueGraph` | The immutable result: nodes, entry, End sentinel, region overlay. | consumed by the runtime and the report |
 | `DialogueNode` / `Edge` | The sealed node and edge unions (the flow). | — |
 | `Region` / `RegionTree` | The grouping overlay projected from the scene tree. | `Scene` |
@@ -292,6 +333,18 @@ flowchart LR
   become the node's `Effects`. A conditional block is reached through a **guarded entry
   edge** with a fall-through sibling that skips it — the predecessor chooses to enter or
   skip, exactly Roslyn's conditional-versus-fall-through shape.
+- **Construction is multi-pass; the product is immutable.** A mutable `GraphDraft` is a
+  short-lived builder object, not the IR. Ordered `IGraphBuildPass` implementations first
+  create every node and assign its id, then add succession and the other edge kinds over the
+  whole draft. This lets a divert replace succession, a conditional edit a predecessor's
+  outgoing edges, and a choice weave back without a block-type × edge-type mega-switch in
+  `DialogueGraphBuilder`. A typed `NodeDraft` owns each node kind's payload and combines it
+  with the edges accumulated by the passes: `EndNodeDraft` freezes to `EndNode`, while
+  `LineNodeDraft` holds its resolved speaker and speech and freezes to `LineNode`. `Freeze`
+  requires valid `Entry` and `End` nodes, rejects dangling edge targets, copies every edge
+  list, and produces the immutable `DialogueGraph`. The shape
+  mirrors the existing `IDesugarRule` and `IDiagnosticRule` pipelines: adding one graph
+  concern adds one pass rather than modifying the orchestrator.
 - **The node payload reuses the semantic model and AST (bind, don't copy).** A `Line`'s
   inline fragments partition three ways, and each part is kept as the type that already
   models it rather than copied into a parallel value hierarchy — matching how the semantic
@@ -307,17 +360,18 @@ flowchart LR
   AST `ChoiceWeight`. The tradeoff: the graph references AST types rather than standing
   fully alone — acceptable, since the core already ships the AST and this avoids a
   redundant projection (YAGNI).
-- **Immutable IR addressed by an opaque node id.** The graph is immutable; edges hold a
+- **Immutable IR addressed by an opaque, incrementally assigned node id.** The graph is
+  immutable; edges hold a
   `NodeId`, never an object reference. Ids make cycles trivial (an edge to an earlier id)
-  and let a builder assemble a cyclic graph without mutable back-references, matching the
-  repo's value-object grain. `NodeId` is an **opaque handle**, not a list index: callers
-  resolve a node through `DialogueGraph.Node`, backed by an id-keyed dictionary, so the
-  value can later become a **source-derived, stable id** (a scene anchor plus an intra-scene
-  ordinal, or the source span) for **incremental or just-in-time** compilation — where an
-  unchanged node must keep its id across rebuilds — without touching any caller. A random
-  UUID is deliberately *not* used: it adds uniqueness without the reuse-matching stability
-  incrementality needs, and it would make structural tests non-deterministic. Cross-file
-  ids widen to `(ScriptId, local)` rather than a global id, keeping *which script* explicit.
+  and let the draft assemble a cyclic graph without object back-references. One stateful
+  `INodeIdBuilder` is created per graph build; `Add(block)` assigns and caches an id as that
+  block is handled, `Of(block)` resolves it in later passes, and `Freeze()` closes the
+  assignment session. The default index strategy is deterministic. A JIT/incremental strategy
+  can derive stable ids from source identity or relative scene position while preserving the
+  same pass and draft APIs. A random UUID is deliberately not used: uniqueness alone does not
+  match unchanged nodes across rebuilds and makes structural tests non-deterministic.
+  Cross-file ids widen to `(ScriptId, local)` rather than a global id, keeping *which script*
+  explicit.
 - **Conditions and weights stay opaque.** A `Guard` (the AST `Condition`) carries a key
   and a `Weight` (the AST `ChoiceWeight`) a number or a key — the core never evaluates
   them; the host does at play time. This keeps the engine-agnostic core free of an
@@ -360,6 +414,9 @@ part of this component.
   a unit test compiles a small script (through the existing pipeline test helpers), builds
   the graph, and asserts its nodes, edges, and regions against multi-line script literals —
   the same style as the semantic-analyzer tests.
+- **Construction parts in isolation.** Test `GraphDraft`'s freeze invariants, the incremental
+  id builder's cached-assignment/freeze lifecycle, each build pass over a controlled draft, and the
+  builder's pass ordering separately. The default composition gets a thin integration test.
 - **Shape assertions.** Cover each lowering rule: succession chains a line to the next
   block; a divert points at the target scene's entry; a `#END` divert reaches the End node;
   a guarded line has a guarded entry edge plus a fall-through; a choice fans out and weaves
@@ -390,7 +447,10 @@ part of this component.
 ## Implementation checklist
 
 - [ ] IR records: `DialogueGraph`, the node union, the edge union (guards/weights reuse the AST `Condition`/`ChoiceWeight`), `Region`/`RegionTree`, `NodeId`/`RegionId`.
-- [ ] `IDialogueGraphBuilder` + `DialogueGraphBuilder`: document-order walk, succession wiring, jump-to-divert lowering, guarded-entry lowering, choice fan-out and weave-back, effects, and the Scene region overlay.
+- [ ] Multi-pass construction: `GraphDraft`/`NodeDraft`, incremental `INodeIdBuilder` +
+      per-build factory, `IGraphBuildPass`, and the thin `DialogueGraphBuilder` orchestrator.
+- [ ] Build passes: node creation, succession wiring, jump-to-divert lowering, guarded-entry
+      lowering, choice fan-out and weave-back, effects, and the Scene region overlay.
 - [ ] Retire the primitive `DialogueDown.Graph` `INode`/`IEdge` sketch it supersedes, and reframe the `Graph` layering architecture test from a foundation leaf to a stage above the semantic analyzer.
 - [ ] Wire into `ScriptCompiler` and `AddDialogueDown`; expose the graph on `CompilationResult`.
 - [ ] Reserve the `IEdgeSelector` runtime seam and the `Detour`/`Return` and `Branch`/`File` kinds with placeholder coverage.

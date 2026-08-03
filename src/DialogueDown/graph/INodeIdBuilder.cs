@@ -3,11 +3,20 @@ using DialogueDown.Script.Ast;
 namespace DialogueDown.Graph;
 
 /// <summary>
-/// Assigns a graph <see cref="NodeId"/> to each of a script's blocks and the terminal End node.
-/// A strategy seam over how ids are chosen.
+/// Incrementally assigns and memorizes graph node ids for one graph build. The strategy freezes
+/// into a <see cref="NodeIdMap"/> after all blocks and the End node have been registered.
 /// </summary>
 internal interface INodeIdBuilder
 {
-    /// <summary>Assigns ids to <paramref name="blocks"/> (in document order) and the End node.</summary>
-    NodeIdMap Assign(IReadOnlyList<ScriptBlock> blocks);
+    /// <summary>Returns the memorized id for <paramref name="block"/>, assigning one if needed.</summary>
+    NodeId Add(ScriptBlock block);
+
+    /// <summary>Assigns and returns the terminal End node's id.</summary>
+    NodeId AddEnd();
+
+    /// <summary>The id already assigned to <paramref name="block"/>.</summary>
+    NodeId Of(ScriptBlock block);
+
+    /// <summary>Freezes the assignments; subsequent additions are invalid.</summary>
+    NodeIdMap Freeze();
 }
