@@ -80,6 +80,8 @@
     href: diagnostics/Choice Nesting Diagnostic.md
   - name: Styled Speaker Prefix Diagnostic
     href: diagnostics/Styled Speaker Prefix Diagnostic.md
+  - name: Speaker Prefix After a Non-Text Inline Diagnostic
+    href: diagnostics/Speaker Prefix After a Non-Text Inline Diagnostic.md
   - name: Dangling Arrow Diagnostic
     href: diagnostics/Dangling Arrow Diagnostic.md
   - name: Ignored Markdown Diagnostic
