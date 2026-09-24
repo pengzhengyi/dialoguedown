@@ -13,12 +13,13 @@ namespace DialogueDown.Tests.Diagnostics;
 public sealed partial class DesignNoteCodeCitationsTests
 {
     /// <summary>
-    /// Codes a shipped note may name without the catalog containing them, each because the note
-    /// itself presents it as unused or as part of an alternative it rejected.
+    /// Codes a shipped note may name without the catalog containing them, because the note presents
+    /// the code as unused or rejected, or reserves it for work the note has not landed yet.
     /// </summary>
     private static readonly Dictionary<string, string> _namedButNotShipped = new(StringComparer.Ordinal)
     {
-        ["DLG1115"] = "Ignored Markdown Diagnostic names it in a rejected alternative.",
+        ["DLG1115"] = "Speaker prefix after a non-text inline reserves it until its fix lands, and "
+            + "Ignored Markdown Diagnostic names it in a rejected per-kind alternative.",
         ["DLG3001"] = "Choice Nesting Diagnostic names it as a code left unused.",
     };
 
