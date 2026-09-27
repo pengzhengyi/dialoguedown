@@ -147,6 +147,15 @@ internal static class DiagnosticCatalog
         DiagnosticCategory.Syntax,
         DiagnosticSeverity.Info);
 
+    /// <summary>DLG1115 — a speaker prefix follows a leading game call, link, or image.</summary>
+    public static readonly DiagnosticDescriptor SpeakerPrefixAfterNonTextInline = new(
+        "DLG1115",
+        "Speaker prefix after a non-text inline",
+        "This line looks like a speaker prefix (\"{0}\"), but a {1} comes first, so it is not "
+            + "recognized and the line plays in the default voice. {2}",
+        DiagnosticCategory.Syntax,
+        DiagnosticSeverity.Warning);
+
     // Semantic — DLG2xxx: a meaning-level conflict found during analysis.
 
     /// <summary>DLG2001 — two headings slug to the same anchor.</summary>

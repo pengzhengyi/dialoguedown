@@ -334,6 +334,25 @@ internal static class DiagnosticDocs
                     """,
                     ["Alice: The road was long."]))),
         new(
+            DiagnosticCatalog.SpeakerPrefixAfterNonTextInline,
+            "A speaker prefix is recognized only at the very start of a line. A leading game call, "
+            + "link, or image ends the plain-text run the prefix grammar reads, so the name and "
+            + "colon after it are ordinary speech and the line plays in the default voice. Put the "
+            + "speaker first, or move the leading call onto its own line; for a link or image, "
+            + "escape the colon to keep it in the speech.",
+            new(
+                """
+                # Scene
+                `Wave()` Alice: Hi.
+                """,
+                """
+                # Scene
+                `Wave()`
+                Alice: Hi.
+                """,
+                ["`Wave()` Alice:"],
+                ["`Wave()`", "Alice:"])),
+        new(
             DiagnosticCatalog.DuplicateAnchor,
             "Each scene heading becomes a jump target — an anchor slugged from its text. Two headings "
             + "with the same text produce the same anchor, so a jump to it is ambiguous.",

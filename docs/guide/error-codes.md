@@ -351,6 +351,25 @@ Alice: We should go.
 
 <mark class="dd-mark-fix">Alice: The road was long.</mark></code></pre>
 
+### DLG1115
+
+<span class="dd-sev dd-sev--warning">Warning</span> · Speaker prefix after a non-text inline
+
+This line looks like a speaker prefix ("{0}"), but a {1} comes first, so it is not recognized and the line plays in the default voice. {2}
+
+A speaker prefix is recognized only at the very start of a line. A leading game call, link, or image ends the plain-text run the prefix grammar reads, so the name and colon after it are ordinary speech and the line plays in the default voice. Put the speaker first, or move the leading call onto its own line; for a link or image, escape the colon to keep it in the speech.
+
+<span class="dd-eg-bad">Triggering example</span>
+
+<pre class="dd-example"><code class="nohighlight"># Scene
+<mark class="dd-mark-bad">`Wave()` Alice:</mark> Hi.</code></pre>
+
+<span class="dd-eg-fix">Fix</span>
+
+<pre class="dd-example"><code class="nohighlight"># Scene
+<mark class="dd-mark-fix">`Wave()`</mark>
+<mark class="dd-mark-fix">Alice:</mark> Hi.</code></pre>
+
 ## Semantic (`DLG2xxx`)
 
 A meaning-level problem found during analysis — a reference that does not resolve, or a conflict.
