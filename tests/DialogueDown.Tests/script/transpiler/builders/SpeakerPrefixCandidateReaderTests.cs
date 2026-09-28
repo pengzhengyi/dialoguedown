@@ -2,7 +2,6 @@ using DialogueDown.Markdown;
 using DialogueDown.Script.Transpiler.Builders;
 using static DialogueDown.Tests.Support.MarkdownAstFactory;
 using MarkdownInline = DialogueDown.Markdown.MarkdownInline;
-using TextInline = DialogueDown.Markdown.TextInline;
 
 namespace DialogueDown.Tests.Script.Transpiler.Builders;
 
@@ -62,8 +61,8 @@ public sealed class SpeakerPrefixCandidateReaderTests
     {
         // `*Alice* #x: Hi.` built with distinct, offset spans: the first inline starts at 10 and the
         // colon sits at index 3 of the second inline at 17, so a default-span answer (0..) fails.
-        var styled = new EmphasisInline(EmphasisKind.Italic, [Text("Alice")], Span(10, 7));
-        var run = new TextInline(" #x: Hi.", Span(17, 8));
+        var styled = Emphasis(EmphasisKind.Italic, Span(10, 7), Text("Alice"));
+        var run = Text(" #x: Hi.", Span(17, 8));
         MarkdownInline[] leading = [styled, run];
 
         var read = SpeakerPrefixCandidateReader.TryReadStyled(leading, out var text, out var span);
@@ -117,7 +116,7 @@ public sealed class SpeakerPrefixCandidateReaderTests
         MarkdownInline[] leading =
         [
             Link("#url", Text("x")),
-            new TextInline(": Hi.", Span(8, 6), Span(9, 5), isFirstCharacterEscaped: true),
+            Text(": Hi.", Span(8, 6), Span(9, 5), isFirstCharacterEscaped: true),
         ];
 
         Assert.False(SpeakerPrefixCandidateReader.TryReadAfterLeadingInline(leading, out _, out _));
@@ -141,8 +140,8 @@ public sealed class SpeakerPrefixCandidateReaderTests
         // `[x](#url)\#tag: hi` — the link starts at 4; the run's raw span starts one before its
         // content (a stripped leading backslash), so an implementation anchored at Span rather than
         // ContentSpan lands one short. The colon sits at index 4 of the content at 14.
-        var link = new LinkInline("#url", [Text("x")], Span(4, 9));
-        var run = new TextInline("#tag: hi", Span(13, 9), Span(14, 8), isFirstCharacterEscaped: true);
+        var link = Link("#url", Span(4, 9), Text("x"));
+        var run = Text("#tag: hi", Span(13, 9), Span(14, 8), isFirstCharacterEscaped: true);
         MarkdownInline[] leading = [link, run];
 
         var read = SpeakerPrefixCandidateReader.TryReadAfterLeadingInline(leading, out var text, out var span);
