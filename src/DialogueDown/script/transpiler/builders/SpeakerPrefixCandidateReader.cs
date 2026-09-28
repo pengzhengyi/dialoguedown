@@ -7,10 +7,10 @@ namespace DialogueDown.Script.Transpiler.Builders;
 /// <summary>
 /// Locates the leading run a failed speaker peel never reached: the inlines flattened to plain text
 /// through a terminating top-level <c>:</c>, plus the span from the line's start to that colon. It
-/// serves the two shapes the <see cref="StyledSpeakerPrefixDetector"/> reports — a styled run at the
-/// line's start, and a plain or styled run after a leading game call, link, or image — which differ
-/// in where the run starts and what may precede the colon. The detector probes the located text and
-/// chooses the diagnostic.
+/// serves the two shapes the <see cref="UnrecognizedSpeakerPrefixDetector"/> reports — a styled run
+/// at the line's start, and a plain or styled run after a leading game call, link, or image — which
+/// differ in where the run starts and what may precede the colon. The detector probes the located
+/// text and chooses the diagnostic.
 /// </summary>
 internal static class SpeakerPrefixCandidateReader
 {
