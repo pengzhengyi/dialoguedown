@@ -7,9 +7,9 @@ namespace DialogueDown.Script.Transpiler.Builders;
 /// <summary>
 /// Reports <see cref="DiagnosticCatalog.StyledSpeakerPrefix"/>: a speaker prefix the line builder's
 /// peel never reaches because Markdown styling breaks the plain-text run the prefix grammar needs,
-/// so the name goes unrecognized and the line is silently unattributed. Only a terminating
-/// <c>:</c> outside the styling counts, so a deliberately styled line such as <c>*Alice: hi*</c>
-/// does not warn.
+/// so the name goes unrecognized and the line is silently unattributed. Only a <c>:</c> outside
+/// the styling can separate a speaker from the speech, so a deliberately styled line such as
+/// <c>*Alice: hi*</c> does not warn.
 /// </summary>
 internal static class StyledSpeakerPrefixDetector
 {

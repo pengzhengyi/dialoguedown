@@ -11,7 +11,10 @@ namespace DialogueDown.Script.Transpiler.Parsed;
 internal sealed record SpeakerPrefixData(
     Spanned<string>? Name, Spanned<string>? Id, IReadOnlyList<Spanned<TagData>> Tags)
 {
-    /// <summary>The range of the terminating <c>:</c>, filled once the prefix's colon matches.</summary>
+    /// <summary>
+    /// The range of the <c>:</c> separating the speaker from the speech, filled once the prefix's
+    /// colon matches.
+    /// </summary>
     public TextRange SeparatorRange { get; init; }
 
     /// <summary>The display name, when the prefix names the speaker by name.</summary>
