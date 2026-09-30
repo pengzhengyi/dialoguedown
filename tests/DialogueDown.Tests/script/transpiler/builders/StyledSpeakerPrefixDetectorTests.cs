@@ -121,6 +121,34 @@ public sealed class StyledSpeakerPrefixDetectorTests
             source.Substring(diagnostic.StartOffset, diagnostic.EndOffset - diagnostic.StartOffset));
     }
 
+    [Fact]
+    public void Compiling_AnEscapedColonAfterAnItalicName_ReportsNoStyledSpeakerPrefixWarning() =>
+        // `*Alice*\: Hi.` — the escaped `:` is literal, so the styled run is not a prefix shape.
+        Assert.DoesNotContain(
+            BestEffortDiagnostics(@"*Alice*\: Hi."),
+            located => located.Code == DiagnosticCatalog.StyledSpeakerPrefix.Code);
+
+    [Fact]
+    public void Compiling_AnEscapedColonAfterABoldName_ReportsNoStyledSpeakerPrefixWarning() =>
+        // `**Alice**\: Hi.` — same literal colon under bold styling.
+        Assert.DoesNotContain(
+            BestEffortDiagnostics(@"**Alice**\: Hi."),
+            located => located.Code == DiagnosticCatalog.StyledSpeakerPrefix.Code);
+
+    [Fact]
+    public void Compiling_AnUnescapedStyledName_StillReportsTheStyledSpeakerPrefixWarning() =>
+        // The regression guard: an unescaped styled prefix must not go quiet.
+        Assert.Contains(
+            BestEffortDiagnostics("*Alice*: Hi."),
+            located => located.Code == DiagnosticCatalog.StyledSpeakerPrefix.Code);
+
+    private static IReadOnlyList<LocatedDiagnostic> BestEffortDiagnostics(string source)
+    {
+        var compiler = ScriptCompilerFactory.CreateDefault(
+            CompilerOptions.Default with { Mode = CompilationMode.BestEffort });
+        return compiler.Compile(source).LocatedDiagnostics;
+    }
+
     private static IReadOnlyList<Diagnostic> Check(params MarkdownInline[] leading)
     {
         var bag = new DiagnosticBag();

@@ -153,6 +153,9 @@ speaker, so it runs on the leading Markdown inlines of an unattributed line:
 2. **Flatten the would-be prefix.** Concatenate the plain text of the leading
    inlines (an `EmphasisInline` contributes its children's text; a `TextInline`
    its text) up to and including the first `:` that sits **outside** any styling.
+   A `:` the author escaped at the run's start is literal and does not terminate,
+   so `*Alice*\: Hi.` is speech (see the
+   [Symbol Escape](../language/Symbol%20Escape.md) note).
 3. **Probe it.** Run `SpeakerPrefixProbe` (over `SpeakerPrefixParser`) on the
    flattened text. If it matches, the styling is the only reason recognition
    failed → report `DLG1107` spanning the would-be prefix, with the flattened
@@ -191,6 +194,7 @@ what a "speaker prefix" is, so the warning never disagrees with recognition.
 | Input | Result |
 | --- | --- |
 | `*Alice*: hi` / `**Alice**: hi` / `_Alice_: hi` | `DLG1107` — styled name, plain colon. |
+| `*Alice*\: hi` | No warning — the escaped `:` is literal, so the styled run is not a prefix shape. |
 | `~~Ghost~~: ...` | `DLG1107` — strikethrough is styling too. |
 | `**Alice** #gruff: hi` | `DLG1107` — flattened `Alice #gruff:` parses (name + tag). |
 | `Alice: hi` | No warning — recognized speaker, `Speaker` is not `null`. |

@@ -171,8 +171,7 @@ public sealed class LineBuilderTests
         // "\#tag: hi" — the escape makes the leading '#' literal, so there is no speaker
         // prefix, and the tag-without-a-speaker diagnostic must not fire.
         var diagnostics = new DiagnosticBag();
-        var leading = Text(
-            "#tag: hi", Span(0, 9), Span(1, 8), isFirstCharacterEscaped: true);
+        var leading = TextEscaped("#tag: hi", Span(0, 9));
 
         var line = _builder.Build([leading], diagnostics);
 
@@ -186,8 +185,7 @@ public sealed class LineBuilderTests
     {
         // "`Ready?`\=> go" (no space) — the escaped arrow is prose, not a jump, so the
         // condition guards the line instead of being left for jump binding.
-        var arrow = Text(
-            "=> go", Span(0, 6), Span(1, 5), isFirstCharacterEscaped: true);
+        var arrow = TextEscaped("=> go", Span(0, 6));
 
         var line = Build([CodeSpan("\"Ready\"?"), arrow]);
 
@@ -212,7 +210,7 @@ public sealed class LineBuilderTests
         // "Alice\: Hello" — escaping the colon declines the prefix, and Markdig's run split
         // keeps the prefix parser from ever seeing a colon; the speech reads "Alice: Hello".
         var line = Build(
-            [Text("Alice"), Text(": Hello", Span(5, 8), Span(6, 7), isFirstCharacterEscaped: true)]);
+            [Text("Alice"), TextEscaped(": Hello", Span(5, 8))]);
 
         Assert.Null(line.Speaker);
         Assert.Collection(
@@ -226,7 +224,7 @@ public sealed class LineBuilderTests
     {
         // "\@alice: Hi" — the escaped '@' is literal, so the id sigil cannot begin here.
         var line = Build(
-            [Text("@alice: Hi", Span(0, 11), Span(1, 10), isFirstCharacterEscaped: true)]);
+            [TextEscaped("@alice: Hi", Span(0, 11))]);
 
         Assert.Null(line.Speaker);
         AssertSpeechText(line, "@alice: Hi");
@@ -238,7 +236,7 @@ public sealed class LineBuilderTests
         // "Alice \@alice: Hi" — the escaped '@' splits the run, so the prefix parser sees
         // only "Alice ", which is no prefix; the line is speech, not a declaration.
         var line = Build(
-            [Text("Alice "), Text("@alice: Hi", Span(6, 11), Span(7, 10), isFirstCharacterEscaped: true)]);
+            [Text("Alice "), TextEscaped("@alice: Hi", Span(6, 11))]);
 
         Assert.Null(line.Speaker);
         Assert.Collection(

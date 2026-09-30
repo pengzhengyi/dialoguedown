@@ -32,6 +32,16 @@ internal static class MarkdownAstFactory
             contentSpan,
             isFirstCharacterEscaped);
 
+    /// <summary>
+    /// A text inline whose first character the source escaped (<c>\:</c>): the raw
+    /// <paramref name="span"/> counts the stripped backslash, so the content starts one past it
+    /// and runs one shorter. This is the single place that assumes an escape strips exactly one
+    /// leading backslash, so the raw span runs one longer than the text.
+    /// </summary>
+    public static TextInline TextEscaped(string text, SourceSpan span) =>
+        new(text, span, new SourceSpan(span.Start + 1, span.Length - 1),
+            isFirstCharacterEscaped: true);
+
     public static LinkInline Link(string? target = null, params MarkdownInline[] label) =>
         Link(target, Span(), label);
 

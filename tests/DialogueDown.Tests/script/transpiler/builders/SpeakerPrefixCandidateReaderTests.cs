@@ -74,6 +74,20 @@ public sealed class SpeakerPrefixCandidateReaderTests
     }
 
     [Fact]
+    public void TryReadStyled_AColonEscapedAtTheRunsStart_ReturnsFalse()
+    {
+        // `*Alice*\: Hi.` — the escaped colon is literal, so it does not terminate the run. The run
+        // begins with it, so the skip must apply at `colon == 0`, exactly as in the sibling reader.
+        MarkdownInline[] leading =
+        [
+            Emphasis(EmphasisKind.Italic, Text("Alice")),
+            TextEscaped(": Hi.", Span(8, 6)),
+        ];
+
+        Assert.False(SpeakerPrefixCandidateReader.TryReadStyled(leading, out _, out _));
+    }
+
+    [Fact]
     public void TryReadAfterLeadingInline_ATopLevelColonTerminatesTheRun()
     {
         // `Wave()` Alice: Hi.
@@ -116,7 +130,7 @@ public sealed class SpeakerPrefixCandidateReaderTests
         MarkdownInline[] leading =
         [
             Link("#url", Text("x")),
-            Text(": Hi.", Span(8, 6), Span(9, 5), isFirstCharacterEscaped: true),
+            TextEscaped(": Hi.", Span(8, 6)),
         ];
 
         Assert.False(SpeakerPrefixCandidateReader.TryReadAfterLeadingInline(leading, out _, out _));
@@ -141,7 +155,7 @@ public sealed class SpeakerPrefixCandidateReaderTests
         // content (a stripped leading backslash), so an implementation anchored at Span rather than
         // ContentSpan lands one short. The colon sits at index 4 of the content at 14.
         var link = Link("#url", Span(4, 9), Text("x"));
-        var run = Text("#tag: hi", Span(13, 9), Span(14, 8), isFirstCharacterEscaped: true);
+        var run = TextEscaped("#tag: hi", Span(13, 9));
         MarkdownInline[] leading = [link, run];
 
         var read = SpeakerPrefixCandidateReader.TryReadAfterLeadingInline(leading, out var text, out var span);

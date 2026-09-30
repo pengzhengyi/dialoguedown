@@ -36,7 +36,8 @@ internal static class SpeakerPrefixCandidateReader
 
             // Only a colon in a top-level text inline terminates the prefix; one inside styling
             // (a fully styled line) does not, so the styled run must end before the ':'.
-            if (inline is TextInline textInline && plain.IndexOf(':') is >= 0 and var colon)
+            if (inline is TextInline textInline
+                && TerminatingColonIndex(textInline) is >= 0 and var colon)
             {
                 if (!sawStyle)
                 {
@@ -76,10 +77,8 @@ internal static class SpeakerPrefixCandidateReader
                 return false; // another code span, link, or image — never part of a prefix.
             }
 
-            // A colon the author escaped at the run's start is literal, so it does not terminate:
-            // `[x](url) Alice\: hi` stays speech.
-            if (leading[i] is TextInline textInline && plain.IndexOf(':') is >= 0 and var colon
-                && !(textInline.IsFirstCharacterEscaped && colon == 0))
+            if (leading[i] is TextInline textInline
+                && TerminatingColonIndex(textInline) is >= 0 and var colon)
             {
                 flattened.Append(plain, 0, colon + 1);
                 text = flattened.ToString();
@@ -92,5 +91,16 @@ internal static class SpeakerPrefixCandidateReader
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// The index of the colon that terminates a top-level run, or <c>-1</c> when the inline holds
+    /// none. Only the first colon is considered: a colon the author escaped at the inline's start
+    /// is literal, so it does not terminate — <c>Alice\: hi</c> stays speech.
+    /// </summary>
+    private static int TerminatingColonIndex(TextInline text)
+    {
+        var colon = text.Text.IndexOf(':');
+        return text.IsFirstCharacterEscaped && colon == 0 ? -1 : colon;
     }
 }

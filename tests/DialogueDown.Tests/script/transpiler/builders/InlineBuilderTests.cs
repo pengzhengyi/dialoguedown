@@ -179,9 +179,7 @@ public sealed class InlineBuilderTests
     {
         // Source "\#happy": the run is "#happy" with the escape recorded, so the tag is
         // read as plain text rather than metadata.
-        var text = new DialogueDown.Markdown.TextInline(
-            "#happy", SourceSpanFactory.Span(0, 7), SourceSpanFactory.Span(1, 6),
-            isFirstCharacterEscaped: true);
+        var text = Md.TextEscaped("#happy", Md.Span(0, 7));
 
         var speech = Build([text]);
 
