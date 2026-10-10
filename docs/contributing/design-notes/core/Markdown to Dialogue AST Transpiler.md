@@ -592,7 +592,9 @@ dropping `jump` when the context forbids it. It yields `InlineLeaf`s (`TextLeaf`
 takes the `TextInline` escape flag: an escaped leading character is literal, and
 when a sigil begins there the whole sigil is taken as text, so `\#word`,
 `\##default`, and `\=>` never become a `Tag` or `JumpIndicator` (see the
-[Symbol Escape](../language/Symbol%20Escape.md) note). The tokenizer exposes
+[Symbol Escape](../language/Symbol%20Escape.md) note). A speech's own enclosing quotes
+are the language's other delimiter rule, stripped in `LineBuilder` after the peels; see
+[Quoted Speech](../language/Quoted%20Speech.md). The tokenizer exposes
 `StartsWithJumpIndicator` from the same rule, so a caller deciding before
 tokenization — the line builder asking whether a condition guards a jump — does
 not re-derive the arrow's spelling or its escape. `GameCallParser` owns (b).
@@ -732,6 +734,7 @@ buildSpeech(inlines, policy):         # InlineBuilder, gated by the context poli
 | Prose `=>` not before a link (`the => arrow`)                       | emitted as a `JumpIndicator`; downstream degrades the dangling one back to plain text and warns `DLG1113` (D8). An escaped `\=>` never becomes an indicator (D14).                                    |
 | Whitespace between `=>` and its link                                | kept as plain text here; folded into the `Jump` when a later stage pairs `JumpIndicator` + `Link` (D8)                                                                                                |
 | Literal `#word` in speech                                           | recognized as a `Tag` (D9) unless the `#` is escaped: `\#word` is literal text (D14).                                                                                                                 |
+| Fully quoted speech (`Alice: "Hi"`)                                 | the enclosing pair is a delimiter: stripped in `LineBuilder`, the speech is `Hi`; any other speech keeps its quotes (see [Quoted Speech](../language/Quoted%20Speech.md)).                            |
 | Empty document                                                      | a `ScriptDocument` with an empty body                                                                                                                                                                 |
 | Content before the first heading                                    | attaches to the `ScriptDocument` root                                                                                                                                                                 |
 | Irregular heading order (an `H1` after an `H2`, or a skipped level) | handled without error by relative nesting (D5); a dedicated test covers `H2` then `H1`                                                                                                                |
