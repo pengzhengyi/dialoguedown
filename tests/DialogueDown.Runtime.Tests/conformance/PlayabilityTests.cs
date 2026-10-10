@@ -32,8 +32,8 @@ public sealed class PlayabilityTests
     [Fact]
     public void CanPlay_AnExpectationNobodyCanCheck_IsNot()
     {
-        // An entry is only as takeable as the claims in it: a key no matcher owns ends the run
-        // where it is read, so the validation detects before the run starts.
+        // A key no matcher owns would end the run where it is read, so the screen reports it before
+        // the run starts.
         AssertNotPlayable(Expected("""{ "asked": [] }"""));
     }
 
@@ -41,10 +41,10 @@ public sealed class PlayabilityTests
     public void WhyNotPlayable_OfAPlaybook_NamesEachKindOnce()
     {
         var context = PlayContextFactory.Of(
-            [Choice(0, leadsTo: 3), Choice(1, leadsTo: 3), Branch(2, leadsTo: 3), End(3)],
+            [Choice(0, leadsTo: 3), Choice(1, leadsTo: 3), RandomChoice(2, leadsTo: 3), End(3)],
             ["Alice"]);
 
-        AssertNotPlayable(context, "nothing plays a ChoiceNode yet", "nothing plays a BranchNode yet");
+        AssertNotPlayable(context, "nothing plays a ChoiceNode yet", "nothing plays a RandomChoiceNode yet");
     }
 
     [Fact]
@@ -64,9 +64,9 @@ public sealed class PlayabilityTests
     public void WhyNotPlayable_OfAnExpectation_NamesEachClaimNobodyChecks()
     {
         var session = ImmutableArray.Create<SessionEntry>(
-            Expected("""{ "asked": [ { "label": "Go east" } ], "resolve": [ "Alice.HasKey" ] }"""));
+            Expected("""{ "asked": [ { "label": "Go east" } ], "frobnicate": true }"""));
 
-        AssertNotPlayable(session, "nothing checks asked yet", "nothing checks resolve yet");
+        AssertNotPlayable(session, "nothing checks asked yet", "nothing checks frobnicate yet");
     }
 
     [Fact]
@@ -85,10 +85,8 @@ public sealed class PlayabilityTests
     [Fact]
     public void WhatTheHarnessDeclines_IsWhatTheRunnerRefuses()
     {
-        // The harness screens a playbook before stepping, so a construct nobody has taught reads
-        // as untaught rather than as a divergence. That screen states what this build can play a
-        // second time, and the two must agree: a case would otherwise be reported as untaught
-        // while it plays, or as a divergence when nobody had taught it.
+        // The harness screens a playbook before stepping, and the screen restates what the runner
+        // can play, so the two must agree.
         foreach (var node in OneOfEveryNodeKind())
         {
             var refused = node.RefusalOnArrival() is not null;
@@ -96,7 +94,7 @@ public sealed class PlayabilityTests
             Assert.True(
                 Playability.CanPlay(node) == !refused,
                 $"{node.GetType().Name}: the harness calls it "
-                    + $"{(Playability.CanPlay(node) ? "playable" : "untaught")}, "
+                    + $"{(Playability.CanPlay(node) ? "playable" : "unplayable")}, "
                     + $"but arriving at one {(refused ? "refuses" : "does not refuse")}.");
         }
     }

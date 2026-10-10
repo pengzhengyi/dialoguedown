@@ -1,14 +1,10 @@
 /**
- * Cross-links the Semantic tab: hovering any element that carries an entity key highlights
- * every element sharing it — a scene's graph node, its anchor-table row, and any jump that
- * resolves to it. The key is the single source of truth (no title or position matching), set
- * by the projection as `data-entity-key` (the element *is* that entity) or `data-ref-key`
- * (the element *references* it). Both map to the same highlight.
+ * Cross-links the Semantic and Playbook tabs: hovering any element that carries an entity key
+ * highlights every element sharing it — for example a scene's graph node, its anchor-table row,
+ * and any jump that resolves to it. The key is the single source of truth (no title or position
+ * matching), carried as `data-entity-key` (the element *is* that entity) or `data-ref-key` (the
+ * element *references* it). Both map to the same highlight.
  */
-export interface EntityHighlighter {
-    /** Re-scan `root` for keyed elements — call after the tables or graph are (re)rendered. */
-    refresh(): void;
-}
 
 const HIGHLIGHT_CLASS = "entity-highlight";
 const KEYED_SELECTOR = "[data-entity-key],[data-ref-key]";
@@ -16,10 +12,9 @@ const KEYED_SELECTOR = "[data-entity-key],[data-ref-key]";
 /**
  * Wire hover cross-linking within `root`. Any element carrying `data-entity-key` or
  * `data-ref-key` highlights, on hover, every element in `root` sharing that key. Uses
- * delegated listeners on `root`, so it keeps working as tables and the graph re-render;
- * call {@link EntityHighlighter.refresh} is unnecessary for hover but provided for parity.
+ * delegated listeners on `root`, so it keeps working as tables and the graph re-render.
  */
-export function createEntityHighlighter(root: HTMLElement): EntityHighlighter {
+export function createEntityHighlighter(root: HTMLElement): void {
     const keyOf = (target: EventTarget | null): string | null => {
         const element = (target as Element | null)?.closest?.(KEYED_SELECTOR);
         return (
@@ -55,8 +50,6 @@ export function createEntityHighlighter(root: HTMLElement): EntityHighlighter {
         }
     });
     root.addEventListener("pointerleave", clear);
-
-    return { refresh: clear };
 }
 
 /** Escape a key for use inside an attribute-value selector (keys are simple, but be safe). */

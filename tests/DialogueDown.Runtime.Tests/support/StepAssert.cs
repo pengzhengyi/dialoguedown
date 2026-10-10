@@ -1,16 +1,12 @@
 using DialogueDown.Playbook.Speech;
-using DialogueDown.Runtime.Positions;
 using DialogueDown.Runtime.Protocol;
+using DialogueDown.Runtime.Situations;
 
 namespace DialogueDown.Runtime.Tests;
 
 /// <summary>
 /// What a step produced, asserted in the words a fixture uses.
 /// </summary>
-/// <remarks>
-/// A step reports a list of events and a position, so an unhelped test spends three lines
-/// unpacking before it says anything. These name the outcome instead.
-/// </remarks>
 internal static class StepAssert
 {
     /// <summary>Asserts a step said one line, and nothing else.</summary>
@@ -24,6 +20,23 @@ internal static class StepAssert
         Assert.Equal(speaker, said.Speaker);
         Assert.Equal(text, SpeechText.Of(said.Speech));
     }
+
+    /// <summary>Asserts everything a step produced, in order.</summary>
+    /// <param name="result">What the step produced.</param>
+    /// <param name="expected">
+    /// Each event written out: <c>said Alice 'Hello. '</c>, <c>continued ' Bye.'</c>,
+    /// <c>perform Wave()</c>, <c>perform ("fade in")</c>, <c>resolve playerName, Rainy</c>,
+    /// <c>ended</c>, or <c>refused Misplaced</c>. Words sit in quotes so a space shows, and the
+    /// default speaker is written <c>nobody</c>.
+    /// </param>
+    public static void AssertEvents(StepResult result, params string[] expected) =>
+        AssertEvents(result.Events, expected);
+
+    /// <summary>Asserts a list of events is exactly these, in order.</summary>
+    /// <param name="events">The events to check.</param>
+    /// <param name="expected">Each event written out, as the overload taking a step describes.</param>
+    public static void AssertEvents(IEnumerable<Event> events, params string[] expected) =>
+        Assert.Equal(expected, events.Select(WrittenOut));
 
     /// <summary>Asserts a step asked the host to carry things out, in order, and nothing else.</summary>
     /// <param name="result">What the step produced.</param>
@@ -41,7 +54,7 @@ internal static class StepAssert
     public static void AssertEnded(StepResult result)
     {
         Assert.IsType<Ended>(Assert.Single(result.Events));
-        Assert.IsType<AtEnd>(result.State.Position);
+        Assert.IsType<AtEnd>(result.State.Situation);
     }
 
     /// <summary>Asserts a step refused, for a reason, saying something in particular.</summary>
@@ -65,17 +78,68 @@ internal static class StepAssert
     /// <param name="state">Where the run stands.</param>
     /// <param name="node">Where it should stand.</param>
     public static void AssertAt(PlayState state, int node) =>
-        Assert.Equal(node, Assert.IsType<AtNode>(state.Position).Node);
+        Assert.Equal(node, Assert.IsType<AtNode>(state.Situation).Node);
 
-    /// <summary>Asserts a step left the run waiting on the host at a node.</summary>
+    /// <summary>Asserts a step left the run waiting on the host at a node with nothing left to play.</summary>
     /// <param name="result">What the step produced.</param>
     /// <param name="node">Where it should be waiting.</param>
     public static void AssertAwaitingDone(StepResult result, int node) =>
         AssertAwaitingDone(result.State, node);
 
-    /// <summary>Asserts a run is waiting on the host at a node.</summary>
+    /// <summary>Asserts a step left the run waiting on the host part-way through a line.</summary>
+    /// <param name="result">What the step produced.</param>
+    /// <param name="node">Where it should be waiting.</param>
+    /// <param name="continuingFrom">The segment the line should continue from once the host is done.</param>
+    public static void AssertAwaitingDone(StepResult result, int node, int continuingFrom) =>
+        Assert.Equal(new AwaitingDone(node, new Resume.From(continuingFrom)), result.State.Situation);
+
+    /// <summary>Asserts a run is waiting on the host at a node with nothing left to play.</summary>
     /// <param name="state">Where the run stands.</param>
     /// <param name="node">Where it should be waiting.</param>
     public static void AssertAwaitingDone(PlayState state, int node) =>
-        Assert.Equal(node, Assert.IsType<AwaitingDone>(state.Position).Node);
+        Assert.Equal(new AwaitingDone(node, new Resume.FromNodeEnd()), state.Situation);
+
+    /// <summary>Asserts a step asked the world about keys, and waits at a node for the answers.</summary>
+    /// <param name="result">What the step produced.</param>
+    /// <param name="node">Where it should be waiting.</param>
+    /// <param name="moment">Which reading of the world it should be waiting on.</param>
+    /// <param name="keys">What it should have asked about, in the order written.</param>
+    public static void AssertAsked(StepResult result, int node, Moment moment, params string[] keys)
+    {
+        var resolve = Assert.IsType<Resolve>(Assert.Single(result.Events));
+
+        Assert.Equal(keys, resolve.Keys);
+        AssertAwaitingSupply(result.State, node, moment, keys);
+    }
+
+    /// <summary>Asserts a run is waiting on the world at a node, over the keys it asked about.</summary>
+    /// <param name="state">Where the run stands.</param>
+    /// <param name="node">Where it should be waiting.</param>
+    /// <param name="moment">Which reading of the world it should be waiting on.</param>
+    /// <param name="keys">What it should be waiting to hear about.</param>
+    public static void AssertAwaitingSupply(
+        PlayState state, int node, Moment moment, params string[] keys)
+    {
+        var waiting = Assert.IsType<AwaitingSupply>(state.Situation);
+
+        Assert.Equal(node, waiting.Node);
+        Assert.Equal(moment, waiting.Moment);
+        Assert.Equal(keys, waiting.Keys);
+    }
+
+    // Every kind is named, so an event kind the protocol gains fails here until it is given a written
+    // form, rather than passing as its bare type name.
+    private static string WrittenOut(Event happened) =>
+        happened switch
+        {
+            Said said => $"said {said.Speaker ?? "nobody"} '{SpeechText.Of(said.Speech)}'",
+            Continued continued => $"continued '{SpeechText.Of(continued.Speech)}'",
+            Perform { Effect: CustomCommandFragment command } =>
+                $"perform {command.Name}({string.Join(", ", command.Args)})",
+            Perform { Effect: DefaultCommandFragment command } => $"perform (\"{command.Action}\")",
+            Resolve resolve => $"resolve {string.Join(", ", resolve.Keys)}",
+            Ended => "ended",
+            Refused refused => $"refused {refused.Reason}",
+            _ => throw new NotSupportedException($"No written form is defined for {happened}."),
+        };
 }

@@ -152,7 +152,6 @@ public sealed class InlineBuilderTests
     [Fact]
     public void Build_AnchorsFragmentSpansAtTheInlineSource()
     {
-        // A text inline sitting at source offset 4.
         var text = new DialogueDown.Markdown.TextInline("hi", SourceSpanFactory.Span(4, 2));
 
         var speech = Build([text]);
@@ -175,9 +174,9 @@ public sealed class InlineBuilderTests
     }
 
     [Fact]
-    public void Build_TextRunWithAnEscapedFirstCharacter_KeepsItsSigilAsText()
+    public void Build_TextWithAnEscapedFirstCharacter_KeepsItsSigilAsText()
     {
-        // Source "\#happy": the run is "#happy" with the escape recorded, so the tag is
+        // Source "\#happy": the text is "#happy" with the escape recorded, so the tag is
         // read as plain text rather than metadata.
         var text = Md.TextEscaped("#happy", Md.Span(0, 7));
 

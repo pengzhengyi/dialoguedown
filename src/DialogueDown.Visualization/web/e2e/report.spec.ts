@@ -1,6 +1,7 @@
 import { test, expect, type Page, type Locator } from "@playwright/test";
-import AxeBuilder from "@axe-core/playwright";
 import { SAMPLE_REPORT, writeReport } from "./report";
+import { audit } from "./audit";
+import { letPointerThroughPanels } from "./overlays";
 
 const url = writeReport(SAMPLE_REPORT);
 const nodeCount = SAMPLE_REPORT.stages[0].nodes.length;
@@ -36,15 +37,9 @@ async function themeColor(page: Page, variable: string): Promise<string> {
     }, variable);
 }
 
-/**
- * Click a node by label. Overlays (legend, zoom controls, detail panel) sit above the
- * SVG and can cover a node, so disable their pointer-events first — the same approach
- * the hover test uses — so the click reaches the node beneath.
- */
+/** Click a node by label, even where a floating panel covers it. */
 async function clickNodeInView(page: Page, label: string): Promise<void> {
-    await page.addStyleTag({
-        content: ".legend, .zoom-controls, .detail { pointer-events: none !important; }",
-    });
+    await letPointerThroughPanels(page);
     await page.locator("section.stage.active g.node", { hasText: label }).first().click();
 }
 
@@ -125,8 +120,8 @@ test("clicking a preview anchor link scrolls to its heading", async ({ page }) =
 test("the preview cycles nested unordered bullets by depth and keeps ordered lists numbered", async ({
     page,
 }) => {
-    // Regression: Pico's base stylesheet forces every `ul li` to a square, flattening nested
-    // unordered lists to one marker. The preview must restore the browser/VSCode cascade
+    // Pico's base stylesheet forces every `ul li` to a square, flattening nested unordered
+    // lists to one marker. The preview restores the browser/VS Code cascade
     // (disc -> circle -> square) while leaving ordered lists numbered.
     await page.goto(writeReport({ source: "- a\n  - b\n    - c\n\n1. x\n1. y\n", stages: [] }));
     const preview = page.locator("section.stage.active .source-preview");
@@ -147,9 +142,9 @@ test("the preview cycles nested unordered bullets by depth and keeps ordered lis
 test("the preview keeps an even vertical rhythm across items around a nested list", async ({
     page,
 }) => {
-    // Regression: Pico gives every list a 1rem bottom margin, which on a *nested* list opened a
-    // gap several times the spacing between sibling items — so stepping out of a sub-list looked
-    // uneven. Every consecutive item pair should sit at about the same vertical step.
+    // Pico gives every list a 1rem bottom margin, which on a *nested* list would open a gap
+    // several times the spacing between sibling items. Every consecutive item pair should sit at
+    // about the same vertical step.
     await page.goto(writeReport({ source: "1. one\n   - a\n   - b\n1. two\n", stages: [] }));
     const preview = page.locator("section.stage.active .source-preview");
     await expect(preview.locator("li")).toHaveCount(4);
@@ -196,7 +191,7 @@ test("the editor selection uses the themed color when focused, not CodeMirror's 
     page,
 }) => {
     await page.locator(".cm-content").click();
-    await page.keyboard.press("ControlOrMeta+a"); // focused selection — the historic bug's case
+    await page.keyboard.press("ControlOrMeta+a"); // a focused selection
     const bg = await page
         .locator(".cm-selectionBackground")
         .first()
@@ -305,11 +300,7 @@ test("the Document preview renders front matter as metadata, not a heading", asy
 
 test("hovering a node shows a Tippy tooltip with the full attribute text", async ({ page }) => {
     await showAst(page);
-    // The overlays (legend, zoom, detail panel) sit above the SVG and can cover a
-    // node; disable their pointer-events so the hover reaches the node beneath.
-    await page.addStyleTag({
-        content: ".legend, .zoom-controls, .detail { pointer-events: none !important; }",
-    });
+    await letPointerThroughPanels(page);
     // Hover the circle: it is a solid, filled hit target (unlike the node's
     // pointer-events:none labels), so the delegated Tippy fires deterministically.
     await page.locator('g.node[data-tip*="ellipsized"] circle').hover();
@@ -320,10 +311,7 @@ test("hovering a node shows a Tippy tooltip with the full attribute text", async
 
 test("hovering a node spotlights its lineage and dims the rest", async ({ page }) => {
     await showAst(page);
-    // Overlays can cover a node; let the hover reach the node beneath.
-    await page.addStyleTag({
-        content: ".legend, .zoom-controls, .detail { pointer-events: none !important; }",
-    });
+    await letPointerThroughPanels(page);
     const active = page.locator("section.stage.active");
 
     // The Paragraph's lineage is the Document root (ancestor) plus its own children
@@ -475,7 +463,7 @@ test("arrow keys move the selection", async ({ page }) => {
 test("has no accessibility violations (both tabs, real browser incl. color contrast)", async ({
     page,
 }) => {
-    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]); // Source tab
+    expect((await audit(page)).violations).toEqual([]); // Source tab
     await showAst(page);
-    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]); // Markdown AST tab
+    expect((await audit(page)).violations).toEqual([]); // Markdown AST tab
 });

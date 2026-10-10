@@ -25,11 +25,39 @@ design live in [`docs/contributing/design-notes/`](../../docs/contributing/desig
   simple, not clever.
 - Four-space indent, LF line endings, UTF-8.
 - **Write self-documenting code.** Let clear names, small methods, and good types
-  carry the meaning so the code reads without narration. Reserve comments for
-  public-API doc comments (`///`) and the occasional *why* — intent, a non-obvious
-  tradeoff, or a subtle edge case — never to restate *what* the code already says.
-  Don't be afraid to comment when it genuinely aids understanding, but treat the
-  urge to explain a tangled block as a signal to refactor it instead.
+  carry the meaning so the code reads without narration. The rules for the
+  comments that remain are in [Comments](#comments).
+
+## Comments
+
+The shared rules — true now, standing alone, plain words, the fact rather than the
+argument, an example — are in
+[`copilot-instructions.md`](../copilot-instructions.md#comments). In C#:
+
+- **`<summary>`** is one sentence saying what the member is or does.
+- **`<remarks>`** holds only what the summary cannot: an example, a constraint a
+  caller must keep, or a reason the code cannot show.
+- Show dialogue source in a **`<code>`** block inside `<remarks>`, so it appears on
+  hover. Use `<c>` for a literal value, `<paramref>` for a parameter, and
+  `<see cref>` for a type the signature uses.
+- Leave a private member undocumented unless its reason is not obvious, and never
+  restate the signature.
+- **Test fixtures:** a helper that builds a fixture names the scenario in its
+  `<summary>` and shows the dialogue source in its `<remarks>`. When no script
+  could produce the fixture, the remarks say so instead of inventing source.
+
+  ```csharp
+  /// <summary>A line the world must allow before it is spoken, then the end.</summary>
+  /// <remarks>
+  /// <code>
+  /// `Alice.HasKey?` Alice: I have the key.
+  /// </code>
+  /// </remarks>
+  private static PlayContext AConditionalLine() => ...
+  ```
+
+- **Assertions:** comment an expected value that is not self-evident, such as an
+  offset or a count: `Assert.Equal(7, span.Start); // just after "Alice: "`.
 
 ## Size and complexity
 
@@ -82,14 +110,27 @@ license does not affect the library's MIT license or reach consumers.
   executable), with **NSubstitute** for mocks and **coverlet** for coverage.
 - **One test file per source file**, mirroring the folder layout and named for the
   type under test (`Foo.cs` → `FooTests.cs`).
-- Name tests `Method_Scenario_ExpectedResult`; cover edge and error cases, not just
-  the happy path.
+- Name tests `Method_Scenario_ExpectedResult`; a test of a rule over the whole
+  suite may be a sentence (`EveryCatalogCodeIsDocumented`). Cover edge and error
+  cases, not just the happy path.
 - Write multi-line test input as **multi-line raw string literals** (`"""…"""`),
   not single lines stitched with `\n`, so the parsed shape is visible.
-- Build a type's dependencies through the shared **test factory** (Object Mother)
-  so a constructor change touches one place.
 - **Treat tests as code:** refactor them relentlessly, and follow the testing
   pyramid — many small unit tests, fewer integration tests, minimal end-to-end.
+- **Write a test to read as documentation**, following
+  [How a test reads](../../docs/contributing/testing.md#how-a-test-reads). The
+  mechanics specific to this repository:
+  - A fixture helper's `<remarks>` shows the dialogue in a `<code>` block (see
+    [Comments](#comments)). Where a suite has a `Pipeline`, prefer compiling real
+    dialogue to hand-building a stage's input.
+  - Mothers and `XAssert` helpers live in the suite's `support/` folder, or in
+    `DialogueDown.TestSupport` when several suites need them. A mother is named
+    `XFactory` (`PlaybookNodes` is the one exception). An `XAssert` class has the
+    singular suffix, holds static methods, and is imported with `using static`.
+  - The playbook records cannot be varied with `with`; their mothers take the
+    varying value as an argument.
+  - Large output is pinned as a Verify golden; JSON is parsed, never matched by
+    substring.
 - **Guard architecture with tests.** Dependency-direction rules live in
   [`tests/DialogueDown.Architecture.Tests`](../../tests/DialogueDown.Architecture.Tests),
   built on **NetArchTest.eNhancedEdition** (the maintained fork of NetArchTest's

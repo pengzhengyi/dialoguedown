@@ -1,5 +1,5 @@
-using DialogueDown.Runtime.Positions;
 using DialogueDown.Runtime.Protocol;
+using DialogueDown.Runtime.Situations;
 using DialogueDown.Runtime.Stepping;
 
 namespace DialogueDown.Runtime;
@@ -10,6 +10,24 @@ namespace DialogueDown.Runtime;
 /// <remarks>
 /// Holds nothing, so the same arguments always produce the same result. That is what lets a log
 /// replay exactly, and what makes a conformance fixture mean something.
+/// <para>
+/// A driver sends commands and the runner answers with events. For
+/// <c>Smith: It was `"weapon.Attack"`. `Polish()` Now it is `"weapon.Attack"`.</c>
+/// </para>
+/// <code>
+/// driver                runner
+///   Start  ───────────▶
+///          ◀─────────── Resolve [weapon.Attack]
+///   Supply ───────────▶ { "weapon.Attack": "10" }
+///          ◀─────────── Said Smith "It was 10. "
+///          ◀─────────── Perform Polish()
+///   Done   ───────────▶
+///          ◀─────────── Resolve [weapon.Attack]
+///   Supply ───────────▶ { "weapon.Attack": "15" }
+///          ◀─────────── Continued " Now it is 15."
+///   Next   ───────────▶
+///          ◀─────────── Ended
+/// </code>
 /// </remarks>
 public static class Runner
 {
@@ -24,13 +42,14 @@ public static class Runner
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(command);
 
-        // What may be sent where, as one matrix. The work each construct does lives in Arrival
-        // and Traversal, which is the axis this grows along.
-        return (state.Position, command) switch
+        // Which command each situation accepts. The work for each kind of node is in the steps
+        // called from here.
+        return (state.Situation, command) switch
         {
             (_, Start) => Arrival.At(context, context.Entry),
-            (AtNode at, Next) => Advance(context, state, at.Node),
-            (AwaitingDone waiting, Done) => Advance(context, state, waiting.Node),
+            (AtNode at, Next) => Departure.From(context, at.Node),
+            (AwaitingDone waiting, Done) => Playing.Performed(context, waiting),
+            (AwaitingSupply waiting, Supply supply) => Supplied(context, waiting, supply),
             (AwaitingDone, Failed) => Hold(state),
             (AtEnd, Next) => Refuse(
                 state,
@@ -43,34 +62,35 @@ public static class Runner
             _ => Refuse(
                 state,
                 ReasonFor(command),
-                $"A run at {Where(state.Position)} cannot take {command.GetType().Name}."),
+                $"A run at {state.Situation.Describe()} cannot take {command.GetType().Name}."),
         };
     }
 
-    private static StepResult Advance(PlayContext context, PlayState state, int from) =>
-        context.NodeAt(from).OnwardTarget() is int onward
-            ? Arrival.At(context, onward)
-            : Refuse(state, RefusalReason.LeadsNowhere, $"Node {from} leads nowhere.");
+    // The run may ask the world for answers at different moments, and the moment decides what
+    // happens next. Arrival asks before a node plays from its start, so the answers decide whether
+    // the node plays and what its words say. Playing asks before a line continues from a later
+    // segment, so the answers fill in the words it says next. Departure asks before leaving a node,
+    // so the answers pick the way out.
+    private static StepResult Supplied(PlayContext context, AwaitingSupply waiting, Supply supply) =>
+        waiting.Moment switch
+        {
+            Moment.ToPlay { SegmentIndex: 0 } => Arrival.Supplied(context, waiting, supply),
+            Moment.ToPlay => Playing.Supplied(context, waiting, supply),
+            Moment.ToLeave => Departure.Supplied(context, waiting, supply),
+            _ => throw new NotSupportedException($"No step is defined for {waiting.Moment}."),
+        };
 
-    // The world did not change, so the run cannot read on: it stands where it is and says nothing,
-    // and the driver's own message is the record of why.
+    // The host could not carry out what was asked, so the run stays where it is and sends no
+    // event; the driver's Failed explanation records why.
     private static StepResult Hold(PlayState state) => new(state, []);
 
-    // A command the protocol defines, offered where it cannot be taken, is misplaced; anything
-    // else is a command this runner has never been taught. The distinction is the protocol's,
-    // not the message's: a port asserts the reason, never the wording.
+    // A known command sent in the wrong situation is misplaced; any other command is unknown.
+    // Conformance tests compare this reason, never the explanation's wording.
     private static RefusalReason ReasonFor(Command command) =>
-        command is Next or Done or Failed ? RefusalReason.Misplaced : RefusalReason.UnknownCommand;
+        command is Next or Done or Failed or Supply
+            ? RefusalReason.Misplaced
+            : RefusalReason.UnknownCommand;
 
     private static StepResult Refuse(PlayState state, RefusalReason reason, string explanation) =>
         new(state, [new Refused(reason, explanation)]);
-
-    private static string Where(Position position) =>
-        position switch
-        {
-            AtNode at => $"node {at.Node}",
-            AwaitingDone waiting => $"node {waiting.Node}, waiting for the host",
-            NotStarted => "no position, before the run has started",
-            _ => "the end",
-        };
 }

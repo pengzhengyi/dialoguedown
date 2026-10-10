@@ -58,7 +58,7 @@ public sealed class StyledSpeakerPrefixDetectorTests
     [Fact]
     public void Report_StylingWithinTheName_Reports()
     {
-        // `A*l*ice: hi` — only part of the name is styled, but the flattened run is still a prefix.
+        // `A*l*ice: hi` — only part of the name is styled, but the flattened text is still a prefix.
         var diagnostic = AssertReported(
             Check(Text("A"), Italic(Text("l")), Text("ice: hi")),
             DiagnosticCatalog.StyledSpeakerPrefix);
@@ -68,7 +68,7 @@ public sealed class StyledSpeakerPrefixDetectorTests
 
     [Fact]
     public void Report_AFullyStyledLine_ReportsNothing() =>
-        // The colon is inside the styling, so the styled run does not end before it.
+        // The colon is inside the styling, so the styled text does not end before it.
         Assert.Empty(Check(Italic(Text("Alice: hi"))));
 
     [Fact]
@@ -78,11 +78,11 @@ public sealed class StyledSpeakerPrefixDetectorTests
 
     [Fact]
     public void Report_AStyledNonName_ReportsNothing() =>
-        // `*the great*: hi` — a multi-word run is not a valid speaker name, so it does not parse as a prefix.
+        // `*the great*: hi` — several words are not a valid speaker name, so they do not parse as a prefix.
         Assert.Empty(Check(Italic(Text("the great")), Text(": hi")));
 
     [Fact]
-    public void Report_AStyledRunWithoutAColon_ReportsNothing() =>
+    public void Report_StyledTextWithoutAColon_ReportsNothing() =>
         // `*Alice* waves`
         Assert.Empty(Check(Italic(Text("Alice")), Text(" waves")));
 
