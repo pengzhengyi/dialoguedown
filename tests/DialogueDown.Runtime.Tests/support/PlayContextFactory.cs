@@ -1,7 +1,9 @@
 using System.Collections.Immutable;
 using DialogueDown.Playbook;
+using DialogueDown.Playbook.Edges;
 using DialogueDown.Playbook.Nodes;
 using DialogueDown.Playbook.Speakers;
+using DialogueDown.Playbook.Speech;
 using static DialogueDown.Runtime.Tests.PlaybookNodes;
 
 namespace DialogueDown.Runtime.Tests;
@@ -26,7 +28,7 @@ internal static class PlayContextFactory
         ImmutableArray<Node> nodes, IEnumerable<string?>? speakers = null, int entry = 0) =>
         PlayContext.Of(Document(nodes, [.. (speakers ?? []).Select(Speaker)], entry));
 
-    /// <summary>The document behind such a context, for a test that needs the playbook itself.</summary>
+    /// <summary>The document a context is built over, for a test that needs the playbook itself.</summary>
     /// <param name="nodes">The steps of the playthrough.</param>
     /// <param name="speakers">Everybody who speaks.</param>
     /// <param name="entry">Where a playthrough begins.</param>
@@ -69,7 +71,102 @@ internal static class PlayContextFactory
             ],
             ["Alice", "Bob"]);
 
-    /// <summary>A choice, which is a node kind this pass cannot play.</summary>
+    /// <summary>A line with a query standing in what it says, then the end.</summary>
+    /// <remarks>
+    /// <code>
+    /// Alice: Hello, `"playerName"`.
+    /// </code>
+    /// </remarks>
+    /// <returns>A context that cannot say its only line until the world names the player.</returns>
+    public static PlayContext ALineWithAQuery() =>
+        Of(
+            [
+                LineSaying(
+                    0,
+                    speaker: 0,
+                    next: 1,
+                    condition: null,
+                    new TextFragment("Hello, "),
+                    new QueryFragment("playerName"),
+                    new TextFragment(".")),
+                End(1),
+            ],
+            ["Alice"]);
+
+    /// <summary>A line ending with a command, then another line, then the end.</summary>
+    /// <remarks>
+    /// <code>
+    /// Alice: Hello. `Wave()`
+    ///
+    /// Bob: Goodbye.
+    /// </code>
+    /// </remarks>
+    /// <returns>A context whose first line waits on the host before the player can move on.</returns>
+    public static PlayContext ALineEndingWithACommand() =>
+        Of(
+            [
+                LineSaying(0, speaker: 0, next: 1, condition: null, new TextFragment("Hello. "), Wave()),
+                Line(1, speaker: 1, "Goodbye.", next: 2),
+                End(2),
+            ],
+            ["Alice", "Bob"]);
+
+    /// <summary>A line with a query on each side of its command, then another line, then the end.</summary>
+    /// <remarks>
+    /// <code>
+    /// Alice: Hello, `"playerName"`. `Wave()` You look `"mood"`.
+    ///
+    /// Bob: Goodbye.
+    /// </code>
+    /// </remarks>
+    /// <returns>A context whose first line needs the mood only for the words after its command.</returns>
+    public static PlayContext ALineWithAQueryAfterACommand() =>
+        Of(
+            [
+                LineSaying(
+                    0,
+                    speaker: 0,
+                    next: 1,
+                    condition: null,
+                    new TextFragment("Hello, "),
+                    new QueryFragment("playerName"),
+                    new TextFragment(". "),
+                    Wave(),
+                    new TextFragment(" You look "),
+                    new QueryFragment("mood"),
+                    new TextFragment(".")),
+                Line(1, speaker: 1, "Goodbye.", next: 2),
+                End(2),
+            ],
+            ["Alice", "Bob"]);
+
+    /// <summary>A line reading one key before its command and again after it, then the end.</summary>
+    /// <remarks>
+    /// <code>
+    /// Smith: It was `"weapon.Attack"`. `Polish()` Now it is `"weapon.Attack"`.
+    /// </code>
+    /// </remarks>
+    /// <returns>A context whose only line asks about the same key on each side of its command.</returns>
+    public static PlayContext ALineReadingOneKeyEitherSideOfACommand() =>
+        Of(
+            [
+                LineSaying(
+                    0,
+                    speaker: 0,
+                    next: 1,
+                    condition: null,
+                    new TextFragment("It was "),
+                    new QueryFragment("weapon.Attack"),
+                    new TextFragment(". "),
+                    new CustomCommandFragment("Polish", []),
+                    new TextFragment(" Now it is "),
+                    new QueryFragment("weapon.Attack"),
+                    new TextFragment(".")),
+                End(1),
+            ],
+            ["Smith"]);
+
+    /// <summary>A choice, which is a node kind the runner cannot play.</summary>
     /// <remarks>
     /// <code>
     /// - Go east
@@ -79,16 +176,16 @@ internal static class PlayContextFactory
     public static PlayContext NotYetPlayable() =>
         Of([Choice(0, leadsTo: 1), End(1)], ["Alice"]);
 
-    /// <summary>A ring of jumps, each leading to the next and the last back to the first.</summary>
+    /// <summary>A loop of jumps, each leading to the next and the last back to the first.</summary>
     /// <remarks>
     /// <code>
     /// node 0 -> node 1 -> node 2 -> ... -> node length-1 -> node 0
     /// </code>
-    /// Nothing in it ever hands the host anything, so a walk with no bound never comes out.
+    /// Nothing in it ever hands the host anything, so a walk with no bound never ends.
     /// </remarks>
-    /// <param name="length">How many jumps the ring holds.</param>
+    /// <param name="length">How many jumps the loop holds.</param>
     /// <returns>A context whose entry walks forever unless something stops it.</returns>
-    public static PlayContext RingOfJumps(int length) =>
+    public static PlayContext LoopOfJumps(int length) =>
         Of([.. Enumerable.Range(0, length).Select(at => Jump(at, (at + 1) % length))]);
 
     /// <summary>A chain of jumps ending at the end.</summary>
@@ -96,8 +193,7 @@ internal static class PlayContextFactory
     /// <code>
     /// node 0 -> node 1 -> node 2 -> ... -> node jumps-1 -> node jumps, the end
     /// </code>
-    /// The walk passes every node the playbook has, exactly once. One node further along and it
-    /// would be passing one of them twice, which is the case a bound must not confuse this with.
+    /// The walk passes every node exactly once, so it is the longest walk that is not a loop.
     /// </remarks>
     /// <param name="jumps">How many jumps precede the end.</param>
     /// <returns>A context whose walk passes every node exactly once.</returns>
@@ -116,7 +212,7 @@ internal static class PlayContextFactory
     /// Alice: Hello.
     /// </code>
     /// </remarks>
-    /// <returns>A context whose run waits on the host before it says anything.</returns>
+    /// <returns>A context whose playthrough waits on the host before anything is said.</returns>
     public static PlayContext AnEffectThenALine() =>
         Of(
             [
@@ -125,6 +221,82 @@ internal static class PlayContextFactory
                 End(2),
             ],
             ["Alice"]);
+
+    /// <summary>A line whose jump the world must allow, with a line to fall through to.</summary>
+    /// <remarks>
+    /// <code>
+    /// Alice: Away. `Alice.HasKey?` =&gt; [Inside](#inside)
+    ///
+    /// Alice: Here.
+    ///
+    /// # Inside
+    ///
+    /// Alice: Inside.
+    /// </code>
+    /// </remarks>
+    /// <returns>A context where the world decides which line is said after the first.</returns>
+    public static PlayContext ALineWhoseJumpAsksTheWorld() =>
+        Of(
+            [
+                LineWithConditionalJump(0, speaker: 0, "Away.", jumpTo: 2, next: 1, key: "Alice.HasKey"),
+                Line(1, speaker: 0, "Here.", next: 2),
+                Line(2, speaker: 0, "Inside.", next: 3),
+                End(3),
+            ],
+            ["Alice"]);
+
+    /// <summary>A jump on its own line that the world must allow, with a line to fall through to.</summary>
+    /// <remarks>
+    /// <code>
+    /// `Rainy?` =&gt; [Inn](#inn)
+    ///
+    /// Alice: Onward in the sun.
+    ///
+    /// # Inn
+    ///
+    /// Alice: Inside, out of the rain.
+    /// </code>
+    /// </remarks>
+    /// <returns>A context whose entry says nothing and cannot be left without asking.</returns>
+    public static PlayContext AGuardedJumpOnItsOwnLine() =>
+        Of(
+            [
+                Bare(0, Divert(2, "Rainy"), new SuccessionEdge(1)),
+                Line(1, speaker: 0, "Onward in the sun.", next: 2),
+                Line(2, speaker: 0, "Inside, out of the rain.", next: 3),
+                End(3),
+            ],
+            ["Alice"]);
+
+    /// <summary>A block condition with an if, an elseif, and an else.</summary>
+    /// <remarks>
+    /// <code>
+    /// &gt; `if` `Alice.HasKey?`
+    /// &gt;
+    /// &gt; Alice: The key turns.
+    /// &gt;
+    /// &gt; `elseif` `Alice.HasPick?`
+    /// &gt;
+    /// &gt; Alice: The pick clicks.
+    /// &gt;
+    /// &gt; `else`
+    /// &gt;
+    /// &gt; Alice: The door stays shut.
+    /// </code>
+    /// </remarks>
+    /// <returns>A context whose entry says nothing, and whose every arm says a different line.</returns>
+    public static PlayContext AConditionalBlock() =>
+        Of(
+            [
+                Branch(0, Arm(1, order: 0, "Alice.HasKey"), Arm(2, order: 1, "Alice.HasPick"), Else(3, order: 2)),
+                Line(1, speaker: 0, "The key turns.", next: 4),
+                Line(2, speaker: 0, "The pick clicks.", next: 4),
+                Line(3, speaker: 0, "The door stays shut.", next: 4),
+                End(4),
+            ],
+            ["Alice"]);
+
+    private static CustomCommandFragment Wave() => new("Wave", []);
 
     private static PlaybookSpeaker Speaker(string? name) =>
         new(Id: null, Name: name, Default: name is null, Tags: []);

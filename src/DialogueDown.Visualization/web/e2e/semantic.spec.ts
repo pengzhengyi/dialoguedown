@@ -1,7 +1,9 @@
 import { test, expect } from "@playwright/test";
-import AxeBuilder from "@axe-core/playwright";
 import { writeReport } from "./report";
+import { audit } from "./audit";
+import { textContrastOf } from "./contrast";
 import type { Report } from "../src/model";
+import { letPointerThroughPanels } from "./overlays";
 
 // A Semantic Model report: a two-scene tree beside the speaker, anchor, and
 // jump-resolution tables, wired with the same cross-link keys the .NET projection
@@ -168,7 +170,7 @@ test("lays the scene-tree graph, its script blocks, and the three stacked tables
     await expect(page.locator(".semantic-graph g.node")).toHaveCount(6);
     await expect(page.locator('.semantic-graph g.node:has-text("Line")')).toBeVisible();
     await expect(page.locator('.semantic-graph g.node:has-text("Jump")')).toBeVisible();
-    // The three table panels stack below the sticky node-details panel.
+    // The three table panels stack below the node-details panel.
     await expect(
         page.locator(".table-panel:not(.node-detail-panel) .table-panel-title"),
     ).toHaveText(["Speakers", "Anchors", "Jump resolutions"]);
@@ -179,8 +181,8 @@ test("lays the scene-tree graph, its script blocks, and the three stacked tables
 });
 
 test("heads the legend with its name beside the fold control", async ({ page }) => {
-    // A button alone on a row reads as stray, and the panel had no accessible name; the header
-    // carries both.
+    // A button alone on a row reads as stray, and the panel needs an accessible name; the header
+    // gives the button company and the panel its name.
     const legend = page.locator(".stage.active .legend");
     const title = legend.locator(".legend-title");
     const fold = legend.locator(".legend-fold");
@@ -201,8 +203,8 @@ test("heads the legend with its name beside the fold control", async ({ page }) 
 });
 
 test("keeps the legend no wider than its rows", async ({ page }) => {
-    // The card is positioned, so its width is implicit; with the rows nested under a body it
-    // resolved to stretch and spread over the drawing, which then kept clear of the whole span.
+    // The card is positioned, so its width is implicit and could stretch over the drawing, which
+    // keeps clear of the card's whole span.
     const legend = page.locator(".stage.active .legend");
     const [box, canvas] = await Promise.all([
         legend.boundingBox(),
@@ -228,8 +230,6 @@ test("collapses the legend to the control alone, on the same pixels", async ({ p
 });
 
 test("keeps the tables clear of the window's top and right edges", async ({ page }) => {
-    // The cards used to borrow their breathing room from an inset on the main area; without it
-    // they sat against the glass.
     const card = page.locator(".semantic-tables .table-panel").first();
     const [box, width] = await Promise.all([
         card.boundingBox(),
@@ -347,10 +347,7 @@ test("cross-links a speaker mention in the tree to its Speakers row", async ({ p
 
 test("lineage focus preserves the scene backbone while spotlighting a scene", async ({ page }) => {
     const graph = page.locator(".semantic-graph");
-    // Overlays can cover a node; let the hover reach the node beneath.
-    await page.addStyleTag({
-        content: ".legend, .zoom-controls { pointer-events: none !important; }",
-    });
+    await letPointerThroughPanels(page);
 
     // Hover the scene "The Market"; its lineage is the document root and its own subtree,
     // so the sibling scene "The Square" sits outside it.
@@ -418,34 +415,11 @@ test("shows a clicked node's details in the node-details panel", async ({ page }
     await expect(body.locator(".preview")).toBeVisible(); // a rendered preview
 });
 
-test("panel titles have legible contrast (regression: not white-on-white)", async ({ page }) => {
-    // The panel header is a <button>; Pico's white button text made the titles invisible on the
-    // light panel background. axe reports "incomplete" (not a violation) for a transparent button
-    // over the panel, so it did not catch this — assert the contrast directly.
-    const ratio = await page.evaluate(() => {
-        const title = document.querySelector(".table-panel-title")!;
-        const parse = (c: string): number[] => (c.match(/\d+/g) ?? []).slice(0, 3).map(Number);
-        const luminance = ([r, g, b]: number[]): number => {
-            const channel = (v: number): number => {
-                const s = v / 255;
-                return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-            };
-            return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
-        };
-        const color = parse(getComputedStyle(title).color);
-        let node: Element | null = title;
-        let background = [255, 255, 255];
-        while (node) {
-            const bg = getComputedStyle(node).backgroundColor;
-            if (bg && bg !== "rgba(0, 0, 0, 0)") {
-                background = parse(bg);
-                break;
-            }
-            node = node.parentElement;
-        }
-        const [l1, l2] = [luminance(color), luminance(background)];
-        return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
-    });
+test("panel titles have legible contrast", async ({ page }) => {
+    // The panel header is a <button>, and Pico's white button text would vanish on the light
+    // panel background. axe reports "incomplete" (not a violation) for a transparent button over
+    // the panel, so the contrast is asserted directly.
+    const ratio = await textContrastOf(page.locator(".table-panel-title").first());
     expect(ratio).toBeGreaterThan(4.5);
 });
 
@@ -462,7 +436,7 @@ test("emphasizes the scene backbone over content nodes", async ({ page }) => {
 });
 
 test("has no accessibility violations on the Semantic tab", async ({ page }) => {
-    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    expect((await audit(page)).violations).toEqual([]);
 });
 
 test("Zen mode leaves the scene tree alone by hiding the tables column", async ({ page }) => {

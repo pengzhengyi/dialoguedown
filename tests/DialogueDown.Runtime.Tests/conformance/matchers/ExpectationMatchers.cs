@@ -6,15 +6,16 @@ namespace DialogueDown.Runtime.Tests.Conformance.Matchers;
 
 /// <summary>Checks every claim an expectation carries, each against the matcher that owns its key.</summary>
 /// <remarks>
-/// Every claim is checked, not only the ones something knows how to check.
+/// Every claim is checked, and a claim no matcher owns is reported as not yet playable rather than
+/// skipped.
 /// </remarks>
 internal static class ExpectationMatchers
 {
-    // Keyed rather than searched, so two matchers claiming one key is a startup failure rather
-    // than a silent win for whichever was registered first.
-    private static readonly Dictionary<string, IExpectationMatcher> _byKey =
-        new IExpectationMatcher[] { new SaidMatcher(), new EndedMatcher(), new PerformMatcher(), new RefusedMatcher() }
-            .ToDictionary(matcher => matcher.Key, StringComparer.Ordinal);
+    private static readonly IReadOnlyDictionary<string, IExpectationMatcher> _byKey =
+        KeyedHandlers.ByKey<IExpectationMatcher>(
+            matcher => matcher.Key,
+            new SaidMatcher(), new ContinuedMatcher(), new EndedMatcher(), new PerformMatcher(),
+            new RefusedMatcher(), new ResolveMatcher());
 
     /// <summary>Whether a matcher owns this key in an expectation.</summary>
     /// <param name="key">The claim's key, as a fixture writes it.</param>

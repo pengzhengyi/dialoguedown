@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { hierarchy } from "d3";
 import { lineageIds, createTreeView } from "./tree-view";
 import type { DisplayNode, Stage } from "./model";
+import { MIN_ZOOM } from "./zoom-controls";
 
 interface Node {
     id: string;
@@ -159,6 +160,31 @@ describe("createTreeView — selection by stable id", () => {
         expect(view.selectById("a", { center: true })).toBe(true);
 
         expect(cameras.at(-1)).toBe(0.15);
+    });
+
+    it("keeps a reader zoomed all the way out at their own scale", () => {
+        const cameras: number[] = [];
+        const view = createTreeView(stageWith({ start: 0, end: 3 }), () => {}, {
+            initialCamera: { k: MIN_ZOOM, x: 0, y: 0 },
+            onCameraChange: (transform) => cameras.push(transform.k),
+        });
+
+        expect(view.selectById("a", { center: true })).toBe(true);
+
+        expect(cameras.at(-1)).toBe(MIN_ZOOM);
+    });
+
+    it("zooms to a typed percentage as far out as the wheel goes", () => {
+        const cameras: number[] = [];
+        const view = createTreeView(stageWith({ start: 0, end: 3 }), () => {}, {
+            onCameraChange: (transform) => cameras.push(transform.k),
+        });
+        const input = view.controls.querySelector<HTMLInputElement>(".zoom-input")!;
+
+        input.value = "5";
+        input.dispatchEvent(new Event("change"));
+
+        expect(cameras.at(-1)).toBeCloseTo(0.05);
     });
 });
 
@@ -374,13 +400,13 @@ describe("createTreeView — folding a scene", () => {
 });
 
 /**
- * A graph whose scenes the flow weaves through, as a branching script's does: the Market's own
+ * A graph whose flow crosses between scenes, as a branching script's does: the Market's own
  * choice keeps one arm for itself and sends the other into the Forest, which fans out in three.
  *
  * Laid out by subtree extent alone, the Market's choice sinks towards the Forest's fan while the
  * Forest's band reaches up to hold its first arm, and the two bands cross.
  */
-function wovenStage(): Stage {
+function crossSceneStage(): Stage {
     const line = (id: string, label: string, region?: string): DisplayNode => ({
         id,
         label,
@@ -422,7 +448,7 @@ function wovenStage(): Stage {
  * The rows each band covers, named and in drawn order.
  *
  * Only the rows: jsdom lays no text out, so a measured label width is zero and a band's *width*
- * degenerates. Rows are what the layout pass actually promises.
+ * means nothing here.
  */
 function bandRows(view: { svg: SVGSVGElement }): { region: string; top: number; bottom: number }[] {
     return [...view.svg.querySelectorAll<SVGGElement>("g.region")].map((band) => {
@@ -438,7 +464,7 @@ function bandRows(view: { svg: SVGSVGElement }): { region: string; top: number; 
 
 describe("createTreeView — scenes never share rows with one another", () => {
     it("gives each scene a run of rows clear of every other scene's", () => {
-        const rows = bandRows(createTreeView(wovenStage(), () => {})).sort(
+        const rows = bandRows(createTreeView(crossSceneStage(), () => {})).sort(
             (left, right) => left.top - right.top,
         );
 
@@ -449,7 +475,7 @@ describe("createTreeView — scenes never share rows with one another", () => {
     });
 
     it("stacks the scenes in the order the legend names them", () => {
-        const rows = bandRows(createTreeView(wovenStage(), () => {})).sort(
+        const rows = bandRows(createTreeView(crossSceneStage(), () => {})).sort(
             (left, right) => left.top - right.top,
         );
 
@@ -457,7 +483,7 @@ describe("createTreeView — scenes never share rows with one another", () => {
     });
 
     it("keeps the scenes clear of one another with one of them folded away", () => {
-        const view = createTreeView(wovenStage(), () => {});
+        const view = createTreeView(crossSceneStage(), () => {});
 
         foldScene(view, "The Forest");
 
@@ -469,10 +495,9 @@ describe("createTreeView — scenes never share rows with one another", () => {
 });
 
 describe("createTreeView — the fold control keeps to its own corner", () => {
-    it("dresses the band and the control in classes of their own", () => {
-        // The stylesheet paints a folded band with a broken edge. A rule reaching every rect
-        // inside the band would dress the control's invisible target in it too, drawing a box
-        // around the chevron that reads as a stray outline.
+    it("styles the band and the control with classes of their own", () => {
+        // The stylesheet draws a folded band with a dashed edge. A rule matching every rect in
+        // the band would also outline the control's invisible hit target around the chevron.
         const view = createTreeView(scenedStage(), () => {}, { initialRegionFold: ["The Market"] });
         const band = bandOf(view, "The Market");
 
@@ -624,6 +649,47 @@ function joinStage(): Stage {
     };
 }
 
+describe("createTreeView — where a line ends", () => {
+    // A content dot is 5 wide plus a 0.75 halo; a route's arrowhead adds 9 in front of that.
+    const DOT_EDGE = 5.75;
+    const ARROWHEAD = 9;
+
+    it("ends a plain line on the edge of its node's dot", () => {
+        const view = createTreeView(stageWith({ start: 0, end: 3 }), () => {});
+
+        for (const gap of lineEndGaps(view)) expect(gap).toBeCloseTo(DOT_EDGE, 2);
+    });
+
+    it("leaves room for the arrowhead only on a line that has one", () => {
+        const view = createTreeView(deferredLeafStage(), () => {});
+
+        // root → tail is a route with a head; tail → orphan is "Not reached", with none.
+        const [notReached, route] = lineEndGaps(view).sort((a, b) => a - b);
+        expect(notReached).toBeCloseTo(DOT_EDGE, 2);
+        expect(route).toBeCloseTo(DOT_EDGE + ARROWHEAD, 2);
+    });
+});
+
+/** How far each drawn line ends from the center of the node nearest its end. */
+function lineEndGaps(view: { svg: SVGSVGElement }): number[] {
+    const centers = [...view.svg.querySelectorAll("g.node")].map((node) => {
+        const [x, y] = /translate\(([^,]+),([^)]+)\)/
+            .exec(node.getAttribute("transform")!)!
+            .slice(1)
+            .map(Number);
+        return { x, y };
+    });
+    return [...view.svg.querySelectorAll("path.link")].map((line) => {
+        const [x, y] = line
+            .getAttribute("d")!
+            .split(/[MCL,\s]/)
+            .filter(Boolean)
+            .slice(-2)
+            .map(Number);
+        return Math.min(...centers.map((center) => Math.hypot(center.x - x, center.y - y)));
+    });
+}
+
 describe("createTreeView — keyboard navigation follows the edges", () => {
     const press = (key: string, init: KeyboardEventInit = {}) =>
         new KeyboardEvent("keydown", { key, ...init });
@@ -665,7 +731,7 @@ describe("createTreeView — keyboard navigation follows the edges", () => {
 
     it("leaves Shift+digit to a tree even when its edges wear route colors", () => {
         // A named route does not make a stage the flow graph: the keyboard reads the stage's own
-        // `nests` declaration, so a colored tree keeps its map.
+        // `nests` declaration, not its edge colors.
         const tree = stageWith({ start: 0, end: 3 });
         const colored: Stage = {
             ...tree,
@@ -719,7 +785,7 @@ describe("createTreeView — keyboard navigation follows the edges", () => {
         // The Forest's box stands where its first node stood: the Market's choice has two arms,
         // `m2` and the box, so ↓ from one lands on the other like any pair of siblings.
         const chosen: DisplayNode[] = [];
-        const view = createTreeView(wovenStage(), (node) => chosen.push(node), {
+        const view = createTreeView(crossSceneStage(), (node) => chosen.push(node), {
             initialRegionFold: ["The Forest"],
         });
 

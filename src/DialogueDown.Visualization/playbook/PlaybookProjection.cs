@@ -31,10 +31,6 @@ internal static class PlaybookProjection
     private const string StructureCategory = "structure";
     private const string TerminalCategory = "terminal";
 
-    // The report shows the playbook to be read, not to be diffed byte-for-byte against a file, so
-    // it is indented here. `ddown compile --emit playbook` writes the same document compactly.
-    private static readonly JsonSerializerOptions _readable = Readable();
-
     /// <summary>
     /// Projects the playbook a compile produced.
     /// </summary>
@@ -55,7 +51,8 @@ internal static class PlaybookProjection
 
         var playbook = writer.Write(success, script);
         return new PlaybookReport(
-            JsonSerializer.Serialize(playbook, _readable),
+            // The same options `ddown compile --emit playbook` writes with, so the tab shows that text.
+            JsonSerializer.Serialize(playbook, PlaybookJson.Options),
             MetadataOf(playbook, script),
             [.. playbook.Speakers.Select(ToView)],
             [.. playbook.Anchors.Select(anchor => new PlaybookAnchorView(anchor.Key, anchor.Value))],
@@ -74,8 +71,6 @@ internal static class PlaybookProjection
             playbook.Nodes.Length,
             playbook.Anchors.Count);
 
-    // A tag reads as `name=value` when it carries one, so the table shows what the script wrote
-    // rather than a name whose value is invisible.
     private static PlaybookSpeakerView ToView(PlaybookSpeaker speaker) =>
         new(
             speaker.Id,
@@ -83,8 +78,6 @@ internal static class PlaybookProjection
             speaker.Default,
             [.. speaker.Tags.Select(tag => new TagView(tag.Name, tag.Value, tag.Reserved))]);
 
-    // The wire tag and the color category are read together so the correspondence between them
-    // stays in one place rather than spread across two matches over the same types.
     private static PlaybookNodeView ToView(
         Node node, ImmutableArray<PlaybookSpeaker> speakers)
     {
@@ -107,11 +100,5 @@ internal static class PlaybookProjection
             category,
             PlaybookNodeSummary.SegmentsOf(node, speakers),
             [.. node.Out.Select(edge => edge.Target)]);
-    }
-
-    private static JsonSerializerOptions Readable()
-    {
-        var options = new JsonSerializerOptions(PlaybookJson.Options) { WriteIndented = true };
-        return options;
     }
 }

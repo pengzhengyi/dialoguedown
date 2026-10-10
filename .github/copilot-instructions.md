@@ -2,7 +2,8 @@
 
 Engine-agnostic, C#-first **dialogue compiler** library: it lowers a Markdown
 dialogue script through distinct stages — **source → Markdown AST → Dialogue AST
-→ desugared AST → (semantic analysis → graph → runtime, in progress)** — keeping
+→ desugared AST → semantic model → dialogue graph → playbook**, which a runner
+then plays — keeping
 the core free of any Godot dependency so it stays reusable and unit-testable. An
 optional TypeScript visualization renders each compiler stage as an interactive
 report.
@@ -73,13 +74,82 @@ multi-target `net8.0;net10.0`, so six projects produce **eight** modules and a
   [`docs/contributing/design-notes/`](../docs/contributing/design-notes/); read
   them in pipeline order to understand the compiler.
 - **American English** in code, comments, docs, and commit messages.
-- **SOLID and composition over inheritance;** write self-documenting code and
-  reserve comments for public-API docs or a genuine *why* — a comment explaining
-  *what* tangled code does is a signal to refactor it.
+- **SOLID and composition over inheritance;** write self-documenting code, and
+  comment only what the code cannot say (see [Comments](#comments)).
 - **Keep the core engine-agnostic:** no Godot or rendering dependency in
   `DialogueDown`.
 - When you change `web/src`, or a file it embeds — the report imports
   `schema/playbook-0.schema.json` — rebuild and commit `web/dist/report.html`.
+
+## Comments
+
+The code is the first documentation. Before adding a comment, try a better name or
+a small, well-named helper; a comment explaining *what* tangled code does is a
+signal to refactor it. When a comment is still needed, it:
+
+- **is true now.** It describes the code as it is. A reversed decision leaves no
+  trace, and there is no history: no "previously", "no longer", or "for now".
+- **stands alone.** No issue or PR numbers, no design-note paths or decision labels
+  such as `D14`, and no other type named as the reason. The design note holds the
+  argument; the comment holds the fact.
+- **reads once.** Plain words a developer new to the project understands on first
+  reading (see the word list below).
+- **states the fact, not the argument.** It leaves out the route not taken and
+  warnings about misuse.
+- **shows an example.** Compiler code shows the dialogue source it handles, runtime
+  code the commands and events exchanged, and a flow a small diagram:
+
+  ```csharp
+  /// <summary>Splits a leading condition off a line.</summary>
+  /// <remarks>
+  /// <code>
+  /// `Alice.HasKey?` Alice: I have the key.
+  /// </code>
+  /// gives the condition <c>Alice.HasKey</c> and the line <c>Alice: I have the key.</c>
+  /// </remarks>
+  ```
+
+Tests follow the same rules. The language files add the conventions for
+[C#](instructions/csharp.instructions.md#comments) and
+[TypeScript](instructions/web.instructions.md#comments).
+
+Words that read two ways or are figurative:
+
+| Avoid | Write | Why |
+| --- | --- | --- |
+| a run of (text, lines) | a sequence of, consecutive | "run" reads as the verb |
+| peel | split off, remove | figurative |
+| weave | join, meet again | figurative |
+| surface (as a verb) | report, show | figurative |
+| arm, for a `switch` case or a timer | case; start, set | here an **arm** is only one way forward from a node, as the [Playbook Reader Rules](../docs/contributing/design-notes/runtime/Playbook%20Reader%20Rules.md) define it |
+| a run, for one play of a dialogue | a playthrough | "run" reads as the verb |
+| seam | interface, or name the thing | figurative |
+| lands, lands on | enters, opens, is in range | figurative |
+| rides, rides along | is carried, holds | figurative |
+| wears (a class or color) | has, is drawn with | figurative |
+| reads on, held to | continues, checked against | figurative |
+| ring (of nodes) | cycle; an endless loop when it never stops for the host | a cycle is the graph term, and is ordinary dialogue; the runtime refuses only an endless loop |
+| writer, for code that builds a playbook | the compiler | a **writer** is the person who writes the script |
+| branch, for a whole choice | a choice, its options | a **branch** is one alternative: an `if`, `elseif`, or `else` body, or one option's path through a choice |
+| taught (a reader is taught X) | handles, supports | figurative |
+| hole, for a value left open | query, placeholder | figurative |
+| owed | needs, still has to | figurative |
+| clobber | overwrite | slang |
+| wedge | leave stuck, block | figurative |
+| lockstep | in sync | figurative |
+| minted | assigned, created | figurative |
+| umbrella, apparatus, scaffolding | name the thing | says nothing about what it is |
+| lifts (a value, some text) | copies, takes | figurative |
+| lights up | highlights | figurative |
+| chips (as a verb) | shows a notice | figurative |
+| summons | opens | figurative |
+| outranks | overrides, takes precedence over | figurative |
+| adrift | unattached | figurative |
+| spoken for | already claimed | idiom |
+| yields ground | is cut short | figurative |
+| signpost (as a verb) | mark | figurative |
+| upheld | guaranteed, kept | figurative |
+| converge, for a value | resolves to | for routes that meet at one node, **converge** is literal and fine |
 
 ## Engineering principles
 
@@ -95,7 +165,7 @@ Decision heuristics for changes here:
   tests, minimal end-to-end; strive for 100% meaningful coverage. Treat tests as
   code and refactor them too.
 - **SOLID, patterns applied judiciously.** Use a pattern only where it removes
-  real duplication or coupling. Add a seam or interface where behavior is likely
+  real duplication or coupling. Add an interface where behavior is likely
   to change — but avoid premature generalization and over-abstraction (YAGNI).
 - **Law of Demeter — tell, don't ask.** Send messages to your own collaborators,
   not to objects reached through them: prefer `owner.Send()` over

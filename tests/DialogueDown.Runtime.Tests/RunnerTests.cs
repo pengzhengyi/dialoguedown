@@ -1,12 +1,15 @@
+using System.Collections.Immutable;
 using DialogueDown.Runtime.Protocol;
+using DialogueDown.Runtime.Situations;
 using static DialogueDown.Runtime.Tests.PlaybookNodes;
 using static DialogueDown.Runtime.Tests.StepAssert;
+using static DialogueDown.Runtime.Tests.World;
 
 namespace DialogueDown.Runtime.Tests;
 
 /// <summary>
-/// The protocol matrix: which command a run accepts where. What each construct does when reached
-/// belongs to <c>ArrivalTests</c>, and which way out of a node is taken to <c>TraversalTests</c>.
+/// The protocol matrix: which command a run accepts where. What each construct does when reached,
+/// and which way out of a node is taken, are tested beside the steps that do them.
 /// </summary>
 public sealed class RunnerTests
 {
@@ -35,14 +38,79 @@ public sealed class RunnerTests
     [Fact]
     public void Step_NextWhileTheHostHasSomethingToCarryOut_IsRefused()
     {
-        // The wait a fast-forward must not collapse: advancing here would read past an effect the
-        // world has not applied, and the next thing read might depend on it.
+        // Reading on here would pass an effect the host has not carried out, and the next node
+        // might depend on it.
         var context = PlayContextFactory.AnEffectThenALine();
 
         var result = Runner.Step(context, Started(context), new Next());
 
         AssertRefused(result, RefusalReason.Misplaced, "waiting for the host");
         AssertAwaitingDone(result, 0);
+    }
+
+    [Fact]
+    public void Step_NextWhileALineWaitsOnTheHost_IsRefused()
+    {
+        var context = PlayContextFactory.ALineEndingWithACommand();
+
+        var result = Runner.Step(context, Started(context), new Next());
+
+        AssertRefused(result, RefusalReason.Misplaced, "waiting for the host");
+        AssertAwaitingDone(result, 0);
+    }
+
+    [Fact]
+    public void Step_DoneAfterALinesCommand_GivesThePlayerTheTurn()
+    {
+        // Nothing is left for the host to answer, so the driver waits for the player's Next.
+        var context = PlayContextFactory.ALineEndingWithACommand();
+
+        var result = Runner.Step(context, Started(context), new Done());
+
+        Assert.Empty(result.Events);
+        AssertAt(result, 0);
+    }
+
+    [Fact]
+    public void Step_NextOnceALinesCommandIsDone_MovesOnToWhatFollows()
+    {
+        var context = PlayContextFactory.ALineEndingWithACommand();
+        var done = Runner.Step(context, Started(context), new Done()).State;
+
+        AssertSaid(Runner.Step(context, done, new Next()), "Bob", "Goodbye.");
+    }
+
+    [Fact]
+    public void Step_DoneAfterAFailureAtALine_GivesThePlayerTheTurn()
+    {
+        var context = PlayContextFactory.ALineEndingWithACommand();
+        var failed = Runner.Step(context, Started(context), new Failed("the animation is missing")).State;
+
+        var result = Runner.Step(context, failed, new Done());
+
+        Assert.Empty(result.Events);
+        AssertAt(result, 0);
+    }
+
+    [Fact]
+    public void Step_ThroughALineReadingOneKeyEitherSideOfACommand_AsksTheWorldEachTime()
+    {
+        // The command can change the world, so the key is asked again once the command is done, and
+        // the answer may differ.
+        var context = PlayContextFactory.ALineReadingOneKeyEitherSideOfACommand();
+
+        var asked = Runner.Step(context, PlayState.Initial, new Start());
+        AssertAsked(asked, node: 0, Moment.BeforePlaying, "weapon.Attack");
+
+        var said = Runner.Step(context, asked.State, Answering(("weapon.Attack", "10")));
+        AssertEvents(said, "said Smith 'It was 10. '", "perform Polish()");
+
+        var askedAgain = Runner.Step(context, said.State, new Done());
+        AssertAsked(askedAgain, node: 0, Moment.BeforeContinuingFrom(1), "weapon.Attack");
+
+        var continued = Runner.Step(context, askedAgain.State, Answering(("weapon.Attack", "15")));
+        AssertEvents(continued, "continued ' Now it is 15.'");
+        AssertAt(continued, 0);
     }
 
     [Fact]
@@ -64,6 +132,22 @@ public sealed class RunnerTests
         var context = PlayContextFactory.TwoLines();
 
         AssertRefused(Runner.Step(context, Started(context), new Done()), RefusalReason.Misplaced, "cannot take Done");
+    }
+
+    [Fact]
+    public void Step_ASupplyWhereNothingWasAsked_IsMisplacedRatherThanUnknown()
+    {
+        // Supply is a command the protocol defines, so offering it in the wrong place is a
+        // misplacement rather than a command this runner has never heard of.
+        var context = PlayContextFactory.OneLine();
+
+        AssertRefused(
+            Runner.Step(
+                context,
+                Started(context),
+                new Supply(ImmutableDictionary<string, Answer>.Empty)),
+            RefusalReason.Misplaced,
+            "cannot take Supply");
     }
 
     [Fact]
@@ -107,7 +191,7 @@ public sealed class RunnerTests
     [Fact]
     public void Step_DoneAfterAFailure_CarriesOnFromWhereItStood()
     {
-        // A retry is the same effect, so it keeps its ordinal and the same session carries on.
+        // Failed leaves the run waiting where it stood, so the host can retry and then send Done.
         var context = PlayContextFactory.AnEffectThenALine();
         var failed = Runner.Step(context, Started(context), new Failed("the database refused")).State;
 
@@ -183,6 +267,48 @@ public sealed class RunnerTests
         var context = PlayContextFactory.Of([Dead(0, "Alone.")], ["Alice"]);
 
         AssertRefused(Runner.Step(context, Started(context), new Next()), RefusalReason.LeadsNowhere, "leads nowhere");
+    }
+
+    [Fact]
+    public void Step_ANextAndThenASupply_AsksOnTheWayOutAndLeavesByTheWayAllowed()
+    {
+        // The two waits on the world look alike from the outside, so this is what proves a supply
+        // answering the way out is finished by leaving rather than by arriving all over again.
+        var context = PlayContextFactory.ALineWhoseJumpAsksTheWorld();
+
+        var asked = Runner.Step(context, Started(context), new Next());
+        var left = Runner.Step(context, asked.State, Answering(("Alice.HasKey", true)));
+
+        AssertAsked(asked, node: 0, Moment.BeforeLeaving, "Alice.HasKey");
+        AssertSaid(left, "Alice", "Inside.");
+    }
+
+    [Fact]
+    public void Step_StartAtAGuardedJumpThenASupply_LeavesByTheWayTheWorldAllowed()
+    {
+        // A node the walk passes can still stop it, and the answer that comes back finishes that
+        // leaving rather than starting the walk over.
+        var context = PlayContextFactory.AGuardedJumpOnItsOwnLine();
+
+        var asked = Runner.Step(context, PlayState.Initial, new Start());
+        var left = Runner.Step(context, asked.State, Answering(("Rainy", false)));
+
+        AssertAsked(asked, node: 0, Moment.BeforeLeaving, "Rainy");
+        AssertSaid(left, "Alice", "Onward in the sun.");
+    }
+
+    [Fact]
+    public void Step_ASupplyForWordsLaterInALine_GoesOnWithTheLine()
+    {
+        // Waiting to continue a line uses the same kind of moment as waiting before it plays; only
+        // the segment tells them apart. So the answer here continues the line from segment 1.
+        var context = PlayContextFactory.ALineWithAQueryAfterACommand();
+        var waiting = new PlayState(new AwaitingSupply(0, ["mood"], Moment.BeforeContinuingFrom(1)));
+
+        var result = Runner.Step(context, waiting, Answering(("mood", "tired")));
+
+        AssertEvents(result, "continued ' You look tired.'");
+        AssertAt(result, 0);
     }
 
     private static PlayState Started(PlayContext context) =>

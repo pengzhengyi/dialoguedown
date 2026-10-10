@@ -73,7 +73,7 @@ public sealed class LineBuilderTests
     }
 
     [Fact]
-    public void LeadingCondition_IsPeeledOntoTheLineBeforeTheSpeaker()
+    public void LeadingCondition_GuardsTheLine_AheadOfItsSpeaker()
     {
         var line = Build([CodeSpan("\"Angry\"?"), Text(" Guard: You again?")]);
 
@@ -94,7 +94,7 @@ public sealed class LineBuilderTests
     }
 
     [Fact]
-    public void OnlyACondition_IsNotPeeled_SoItStaysAnOrphanFragment()
+    public void OnlyACondition_StaysInSpeech_AsAnOrphanFragment()
     {
         // A condition with nothing after it guards nothing; it is left in speech for the
         // orphan-condition rule to report, rather than becoming an empty conditional line.
@@ -105,10 +105,10 @@ public sealed class LineBuilderTests
     }
 
     [Fact]
-    public void LeadingConditionBeforeAJump_IsNotPeeled_SoItGuardsTheJump()
+    public void LeadingConditionBeforeAJump_StaysInSpeech_SoItGuardsTheJump()
     {
         // `"key"?` => ... is a conditional *jump*: the condition stays in speech so desugar binds
-        // it to the jump, rather than being stolen as the line's condition.
+        // it to the jump, rather than being taken as the line's condition.
         var line = Build([CodeSpan("\"FoundKey\"?"), Text(" => "), Link("#the-vault", Text("open"))]);
 
         Assert.Null(line.Condition);
@@ -183,7 +183,7 @@ public sealed class LineBuilderTests
     }
 
     [Fact]
-    public void EscapedArrowAfterACondition_StillPeelsTheCondition()
+    public void EscapedArrowAfterACondition_StillGuardsTheLine()
     {
         // "`Ready?`\=> go" (no space) — the escaped arrow is prose, not a jump, so the
         // condition guards the line instead of being left for jump binding.
@@ -210,8 +210,8 @@ public sealed class LineBuilderTests
     [Fact]
     public void EscapedColon_KeepsAColonInSpeechWithoutASpeaker()
     {
-        // "Alice\: Hello" — escaping the colon declines the prefix, and Markdig's run split
-        // keeps the prefix parser from ever seeing a colon; the speech reads "Alice: Hello".
+        // "Alice\: Hello" — escaping the colon declines the prefix: Markdig splits the text at the
+        // escape, so the prefix parser never sees a colon; the speech reads "Alice: Hello".
         var line = Build(
             [Text("Alice"), new TextInline(": Hello", Span(5, 8), Span(6, 7), isFirstCharacterEscaped: true)]);
 
@@ -236,7 +236,7 @@ public sealed class LineBuilderTests
     [Fact]
     public void EscapedIdAfterAName_IsSpeechNotADeclaration()
     {
-        // "Alice \@alice: Hi" — the escaped '@' splits the run, so the prefix parser sees
+        // "Alice \@alice: Hi" — the escaped '@' splits the text, so the prefix parser sees
         // only "Alice ", which is no prefix; the line is speech, not a declaration.
         var line = Build(
             [Text("Alice "), new TextInline("@alice: Hi", Span(6, 11), Span(7, 10), isFirstCharacterEscaped: true)]);

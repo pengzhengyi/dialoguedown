@@ -20,7 +20,7 @@
     - [D1 — The pair is a delimiter, removed before fragments](#d1--the-pair-is-a-delimiter-removed-before-fragments)
     - [D2 — The pair must enclose the whole speech](#d2--the-pair-must-enclose-the-whole-speech)
     - [D3 — Prose is the speech's top-level text](#d3--prose-is-the-speechs-top-level-text)
-    - [D4 — The strip runs in LineBuilder after the peels](#d4--the-strip-runs-in-linebuilder-after-the-peels)
+    - [D4 — The strip runs in LineBuilder after the condition and speaker](#d4--the-strip-runs-in-linebuilder-after-the-condition-and-speaker)
     - [D5 — The clip narrows spans and keeps the escape flag](#d5--the-clip-narrows-spans-and-keeps-the-escape-flag)
     - [D6 — No verbatim mode](#d6--no-verbatim-mode)
   - [Markdown interaction](#markdown-interaction)
@@ -45,7 +45,7 @@ there on purpose and visibly.
 **In scope:** the enclosure test, where and how the pair is removed, how spans and
 escape provenance survive it, and the writer-facing rule.
 
-**Out of scope:** interior spacing (quoting neither collapses nor protects a run of
+**Out of scope:** interior spacing (quoting neither collapses nor protects a sequence of
 spaces, and making that behavior explicit is separate work), displaying quotation
 marks (a host choice), and the unclosed-quote warning (a follow-up rule, below).
 
@@ -72,7 +72,7 @@ marks (a host choice), and the unclosed-quote warning (a follow-up rule, below).
 | **Delimiter**     | punctuation that bounds a construct and is not part of it                                                              |
 | **Prose**         | the speech's top-level text inlines — where the pair must sit (D3)                                                     |
 | **Edge text**     | the first and last text inline of the speech's prose, where the pair lives                                             |
-| **Escape flag**   | the front end's record that an inline's first character was escaped ([front-end D10](../core/Markdown%20Front-End.md)) |
+| **Escape flag**   | the front end's record that an inline's first character was escaped ([front-end D6](../core/Markdown%20Front-End.md))  |
 
 ## Writer-facing behavior
 
@@ -129,8 +129,8 @@ host to strip anything, because a delimiter never reaches the AST.
 
 ```mermaid
 flowchart TD
-    Source["Alice: &quot; Hello&quot;"] --> Peels["peel condition, then speaker"]
-    Peels --> Prose["the speech's prose text inlines"]
+    Source["Alice: &quot; Hello&quot;"] --> Split["split off the condition, then the speaker"]
+    Split --> Prose["the speech's prose text inlines"]
     Prose --> Test{"enclosed in an unescaped pair?"}
     Test -->|yes| Clip["clip one character off each edge text inline"]
     Test -->|no| Keep["quotes stay as ordinary punctuation"]
@@ -138,14 +138,14 @@ flowchart TD
     Keep --> Fragments
 ```
 
-| Type                       | Responsibility                                        | Change                                                       |
-| -------------------------- | ----------------------------------------------------- | ------------------------------------------------------------ |
-| `LineBuilder`              | peels condition and speaker, then builds the line     | gains the enclosure test and the edge clip (D4, D5)          |
-| `TextInline`               | text, parsed spans, and escape provenance             | none: the clip rebuilds two instances in place               |
-| `MarkdownInlineExtensions` | text-inline helpers (`TrimLeadingWhitespace`)         | one shared rebuild, so the flag and both spans stay in step  |
+| Type                       | Responsibility                                                 | Change                                                       |
+| -------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------ |
+| `LineBuilder`              | splits the condition and speaker off, then builds the line     | gains the enclosure test and the edge clip (D4, D5)          |
+| `TextInline`               | text, parsed spans, and escape provenance                      | none: the clip rebuilds two instances in place               |
+| `MarkdownInlineExtensions` | text-inline helpers (`TrimLeadingWhitespace`)                  | one shared rebuild, so the flag and both spans stay in step  |
 
 The strip lives in **`LineBuilder`**, over the group of inlines that makes the
-speech, after the peels and before any fragment is built.
+speech, after the condition and the speaker are split off and before any fragment is built.
 
 **Why not the front end.** The speech's boundary is not known when Markdown is
 converted: a line's prefix and condition are still in the text, so the conversion
@@ -217,9 +217,9 @@ entity writes a false friend too: `&#32;Hello` is a leading space without quotin
 which is why quoting is *how a writer says* the space is meant rather than the only
 bytes that can produce one.
 
-### D4 — The strip runs in LineBuilder after the peels
+### D4 — The strip runs in LineBuilder after the condition and speaker
 
-Order is load-bearing. The condition peel runs first, then the speaker peel, and the
+Order is load-bearing. The condition is split off first, then the speaker prefix, and
 strip runs on what remains:
 
 - A pair that spans the whole line (`Alice: " Hello"`) can only be tested after the
@@ -255,9 +255,9 @@ shared factory rather than a third site that must remember.
 
 Quoted speech is not an escape hatch for spacing. The pair moves its content out of
 the colon rule's reach, so a single leading space survives because it is simply the
-speech's first character. Runs inside are ordinary speech text: quoting neither
+speech's first character. Spaces inside are ordinary speech text: quoting neither
 collapses them nor protects them. Writers coming from other tools may expect quotes
-to mean verbatim; the language's answer is that a run of spaces is never a way to
+to mean verbatim; the language's answer is that a sequence of spaces is never a way to
 say anything a reader cannot see.
 
 ## Markdown interaction
@@ -304,17 +304,17 @@ is a separate rule, still to be written (see Open questions).
 
 - **Upstream:** the Markdown front end, whose `TextInline` carries the text, the
   `ContentSpan` the spans anchor to, and the escape flag D5 preserves (see
-  [Markdown Front-End](../core/Markdown%20Front-End.md) D10).
+  [Markdown Front-End](../core/Markdown%20Front-End.md) D6).
 - **Downstream:** the [transpiler note](../core/Markdown%20to%20Dialogue%20AST%20Transpiler.md)'s
-  D14 builds speech fragments from the clipped inlines; Desugar and the playbook see
+  inline walk (D7) builds speech fragments from the clipped inlines; Desugar and the playbook see
   a speech without the pair, exactly as if it had been written unquoted.
-- **Landing updates the transpiler note** with a boundary-table row for quoted
+- **This change also updates the transpiler note** with a boundary-table row for quoted
   speech and a `LineBuilder.build` step, the way Symbol Escape's Integration records
-  its own landing.
+  its own change.
 - **The guide:** `speakers-and-lines.md` gains a *Quoting speech* section stating
   this rule and the leading-space idiom; its whitespace section stops claiming to be
   the "single, explicit way to preserve leading whitespace" and points at the new
-  section, and the syntax summary gains the `\"` row it lacks.
+  section, and the syntax summary gains a quoting row.
 - **Two sibling notes go stale** with this change and are corrected alongside it:
   the [Symbol Escape](../language/Symbol%20Escape.md) HTML-entity row and the
   [Dangling Arrow](../diagnostics/Dangling%20Arrow%20Diagnostic.md) `\=>` row both

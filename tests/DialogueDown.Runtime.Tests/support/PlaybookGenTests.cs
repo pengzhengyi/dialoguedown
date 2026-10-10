@@ -1,6 +1,8 @@
+using System.Collections.Immutable;
 using CsCheck;
 using DialogueDown.Playbook.Edges;
 using DialogueDown.Playbook.Nodes;
+using DialogueDown.Playbook.Speech;
 using DialogueDown.TestSupport;
 using static DialogueDown.Runtime.Tests.PlaybookNodes;
 
@@ -11,15 +13,9 @@ namespace DialogueDown.Runtime.Tests;
 /// can play.
 /// </summary>
 /// <remarks>
-/// The generator draws only the kinds this build can play, because a walk cannot check a kind the
-/// runner does not play. The risk is that the generator stays as it is while the runner learns
-/// more kinds. The walk property would then cover fewer and fewer of the kinds a real playbook can
-/// contain, the example tests would stay green, and nothing would report the lost coverage.
-/// <para>
-/// So every kind left out is listed with a note saying what must change before it is drawn, and
-/// these tests check those notes. The change that teaches the runner a kind is the change that
-/// makes this suite fail until the generator draws that kind too.
-/// </para>
+/// The generator draws only the kinds the runner can play. Every kind it leaves out is listed with
+/// a note on what must change first, and these tests fail once the runner plays a listed kind, so
+/// the generator keeps up with the runner.
 /// </remarks>
 public sealed class PlaybookGenTests
 {
@@ -31,10 +27,8 @@ public sealed class PlaybookGenTests
     private static readonly Dictionary<string, string> _notDrawn = new(StringComparer.Ordinal)
     {
         [nameof(ChoiceNode)] = "nothing plays a menu the player picks from yet",
-        [nameof(BranchNode)] = "nothing answers a block condition yet",
         [nameof(RandomChoiceNode)] = "nothing draws a random choice yet",
         [nameof(OptionEdge)] = "an option edge appears only on a choice node",
-        [nameof(BranchEdge)] = "a branch edge appears only on a branch node",
         [nameof(RandomOptionEdge)] = "a random-option edge appears only on a random-choice node",
     };
 
@@ -58,8 +52,7 @@ public sealed class PlaybookGenTests
     [Fact]
     public void EveryNodeKindLeftOut_IsStillOneTheRunnerRefuses()
     {
-        // This is what turns a note into a check. Once the runner learns a kind, its note no
-        // longer holds, and the failure names the kind the generator now has to draw.
+        // Fails once the runner plays a listed kind, naming the kind the generator must now draw.
         foreach (var node in OneOfEveryNodeKind())
         {
             var kind = node.GetType().Name;
@@ -67,7 +60,7 @@ public sealed class PlaybookGenTests
             if (_notDrawn.TryGetValue(kind, out var reason))
             {
                 Assert.True(
-                    node.IsUntaught(),
+                    node.IsUnplayableKind(),
                     $"{kind} is left out of the generator because {reason}, and the runner plays "
                         + "one now. Draw it, so the walk property covers what the runner learned, "
                         + "and remove its entry from the list.");
@@ -81,6 +74,31 @@ public sealed class PlaybookGenTests
         // Checks that DrawnKinds still sees what the generator produced. If it saw nothing, the
         // check above would find nothing missing and pass.
         Assert.True(DrawnKinds().Count >= 5);
+    }
+
+    [Fact]
+    public void TheDraw_PutsACommandEverywhereALineCanHoldOne()
+    {
+        // A line reaches the host in parts around each command, so the walk covers every part only
+        // if some drawn line holds its command first, between its words, last, and alone.
+        var places = new HashSet<string>(StringComparer.Ordinal);
+
+        // One thread, because every drawn playbook adds to the same set.
+        PlaybookGen.Valid().Sample(
+            playbook =>
+            {
+                foreach (var line in playbook.Nodes.OfType<LineNode>())
+                {
+                    if (WhereTheCommandStands(line.Speech) is { } place)
+                    {
+                        places.Add(place);
+                    }
+                }
+            },
+            iter: Samples,
+            threads: 1);
+
+        Assert.Equal(["alone", "between", "first", "last"], places.Order(StringComparer.Ordinal));
     }
 
     /// <summary>
@@ -111,5 +129,25 @@ public sealed class PlaybookGenTests
             threads: 1);
 
         return seen;
+    }
+
+    /// <summary>Where a line's speech holds its first command.</summary>
+    /// <param name="speech">The line's speech.</param>
+    /// <returns>
+    /// <c>first</c>, <c>between</c>, <c>last</c>, or <c>alone</c>, or <see langword="null"/> when the
+    /// speech holds no command.
+    /// </returns>
+    private static string? WhereTheCommandStands(ImmutableArray<SpeechFragment> speech)
+    {
+        var at = speech.ToList().FindIndex(fragment => fragment is CustomCommandFragment or DefaultCommandFragment);
+
+        return (at, speech.Length) switch
+        {
+            (-1, _) => null,
+            (0, 1) => "alone",
+            (0, _) => "first",
+            var (_, length) when at == length - 1 => "last",
+            _ => "between",
+        };
     }
 }

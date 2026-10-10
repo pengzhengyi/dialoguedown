@@ -1,6 +1,6 @@
-import AxeBuilder from "@axe-core/playwright";
 import { test, expect } from "@playwright/test";
 import type { Report } from "../src/model";
+import { audit } from "./audit";
 import { writeReport } from "./report";
 import { selectTheme } from "./theme";
 
@@ -59,7 +59,7 @@ function editorLines(page: import("@playwright/test").Page) {
     return page.locator(".source-pane .cm-line");
 }
 
-/** Press the gutter chevron beside the line an ignored run starts on. */
+/** Press the gutter chevron beside the line an ignored region starts on. */
 async function foldFromGutter(page: import("@playwright/test").Page, text: string): Promise<void> {
     const line = await page
         .locator(".source-pane .cm-line", { hasText: text })
@@ -159,7 +159,7 @@ test("has no accessibility violations with ignored runs folded", async ({ page }
     await page.keyboard.press("Alt+i");
     await expect(page.locator(".source-pane .cm-foldPlaceholder")).toHaveCount(1);
 
-    const analyze = () => new AxeBuilder({ page }).include(".source-pane").analyze();
+    const analyze = () => audit(page, { include: ".source-pane" });
     expect((await analyze()).violations).toEqual([]);
 
     await selectTheme(page, "dark");

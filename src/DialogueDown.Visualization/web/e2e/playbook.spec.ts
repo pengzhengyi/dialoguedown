@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
-import AxeBuilder from "@axe-core/playwright";
 import { writeReport, SAMPLE_STAGES } from "./report";
+import { audit } from "./audit";
 import type { Report } from "../src/model";
 
 /**
@@ -148,6 +148,34 @@ const panel = (page: Page, title: string) =>
         .locator(".playbook-side .table-panel")
         .filter({ has: page.locator(".table-panel-title", { hasText: new RegExp(`^${title}$`) }) });
 
+/** The text of the line CodeMirror currently marks active, trimmed. */
+const activeLine = (page: Page) =>
+    page.evaluate(
+        () =>
+            document.querySelector(".playbook-source .cm-activeLine")?.textContent?.trim() ?? null,
+    );
+
+/**
+ * The text of the line `offset` lines below the active one. A revealed node's opening brace is
+ * the active line, so its `"id"` is two below it.
+ */
+const lineBelowActive = (page: Page, offset: number) =>
+    page.evaluate((offset) => {
+        const lines = [...document.querySelectorAll(".playbook-source .cm-line")];
+        const at = lines.indexOf(document.querySelector(".playbook-source .cm-activeLine")!);
+        return lines[at + offset]?.textContent ?? null;
+    }, offset);
+
+/** Whether the active line is wholly on screen, not merely selected somewhere out of view. */
+const activeLineOnScreen = (page: Page) =>
+    page.evaluate(() => {
+        const pane = document.querySelector(".playbook-source .cm-scroller")!;
+        const line = document.querySelector(".playbook-source .cm-activeLine")!;
+        const a = pane.getBoundingClientRect();
+        const b = line.getBoundingClientRect();
+        return b.top >= a.top && b.bottom <= a.bottom;
+    });
+
 test.describe("Playbook tab — a compiled script", () => {
     test.beforeEach(async ({ page }) => {
         await page.goto(writeReport(compiled));
@@ -170,8 +198,7 @@ test.describe("Playbook tab — a compiled script", () => {
                 .first()
                 .evaluate((node) => getComputedStyle(node).color);
 
-        // A key and a string value are both quoted, so only a real parser can tell them apart —
-        // the previous tokenizer emitted one token for both and could not have passed this.
+        // A key and a string value are both quoted, so only a real parser can tell them apart.
         const [key, string, number] = [
             await colorOf('"script"'),
             await colorOf('"scene.dialogue.md"'),
@@ -265,11 +292,7 @@ test.describe("Playbook tab — a compiled script", () => {
         await expect(arm).toHaveAttribute("data-ref-key", "node:8");
         await arm.click();
 
-        const below = await page.evaluate(() => {
-            const lines = [...document.querySelectorAll(".playbook-source .cm-line")];
-            const at = lines.indexOf(document.querySelector(".playbook-source .cm-activeLine")!);
-            return lines[at + 2]?.textContent ?? null;
-        });
+        const below = await lineBelowActive(page, 2);
         expect(below).toContain('"id": 8');
     });
 
@@ -290,13 +313,7 @@ test.describe("Playbook tab — a compiled script", () => {
         expect(cursorLine).toBe("    {");
 
         // The revealed node is on screen, not merely selected somewhere above the fold.
-        const visible = await page.evaluate(() => {
-            const pane = document.querySelector(".playbook-source .cm-scroller")!;
-            const line = document.querySelector(".playbook-source .cm-activeLine")!;
-            const a = pane.getBoundingClientRect();
-            const b = line.getBoundingClientRect();
-            return b.top >= a.top && b.bottom <= a.bottom;
-        });
+        const visible = await activeLineOnScreen(page);
         expect(visible).toBe(true);
     });
 
@@ -305,13 +322,7 @@ test.describe("Playbook tab — a compiled script", () => {
 
         await panel(page, "Speakers").locator("tbody tr").nth(1).locator("td").first().click();
 
-        const revealed = await page.evaluate(() => {
-            const editor = document.querySelector(".playbook-source .cm-editor");
-            const lines = [...(editor?.querySelectorAll(".cm-line") ?? [])];
-            const active = editor?.querySelector(".cm-activeLine");
-            const at = lines.indexOf(active as Element);
-            return lines[at + 1]?.textContent ?? null;
-        });
+        const revealed = await lineBelowActive(page, 1);
         expect(revealed).toContain("(anonymous)");
     });
 
@@ -444,7 +455,7 @@ test.describe("Playbook tab — a compiled script", () => {
         await page.click(playbookTab);
         await expect(page.locator(".playbook-source .cm-editor")).toBeVisible();
 
-        expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+        expect((await audit(page)).violations).toEqual([]);
     });
 
     test("explains the playbook rather than the Source editor in the help panel", async ({
@@ -546,13 +557,6 @@ const linkable: Report = {
     },
 };
 
-/** The `[from, to)` text of the line CodeMirror currently marks active, trimmed. */
-const activeLine = (page: Page) =>
-    page.evaluate(
-        () =>
-            document.querySelector(".playbook-source .cm-activeLine")?.textContent?.trim() ?? null,
-    );
-
 /** A reference mark on the line that reads `text`, e.g. `"target": 9`. */
 const refOnLine = (page: Page, text: string) =>
     page.locator(".playbook-source .cm-line", { hasText: text }).locator(".dd-playbook-ref");
@@ -581,21 +585,11 @@ test.describe("Playbook tab — following an index", () => {
 
         // Node 9 is the tenth element; its opener is the revealed line, and it is on screen.
         expect(await activeLine(page)).toBe("{");
-        const framed = await page.evaluate(() => {
-            const scroller = document.querySelector(".playbook-source .cm-scroller")!;
-            const line = document.querySelector(".playbook-source .cm-activeLine")!;
-            const a = scroller.getBoundingClientRect();
-            const b = line.getBoundingClientRect();
-            return b.top >= a.top && b.bottom <= a.bottom;
-        });
+        const framed = await activeLineOnScreen(page);
         expect(framed).toBe(true);
 
         // The line below the opener is node 9's own — the definition, found by id.
-        const below = await page.evaluate(() => {
-            const lines = [...document.querySelectorAll(".playbook-source .cm-line")];
-            const at = lines.indexOf(document.querySelector(".playbook-source .cm-activeLine")!);
-            return lines[at + 2]?.textContent ?? null;
-        });
+        const below = await lineBelowActive(page, 2);
         expect(below).toContain('"id": 9');
     });
 
@@ -605,18 +599,14 @@ test.describe("Playbook tab — following an index", () => {
 
         // The second speaker's opening brace.
         expect(await activeLine(page)).toBe("{");
-        const below = await page.evaluate(() => {
-            const lines = [...document.querySelectorAll(".playbook-source .cm-line")];
-            const at = lines.indexOf(document.querySelector(".playbook-source .cm-activeLine")!);
-            return lines[at + 1]?.textContent ?? null;
-        });
+        const below = await lineBelowActive(page, 1);
         expect(below).toContain('"name": "Bob"');
     });
 
     test("has no accessibility violations with the marks present", async ({ page }) => {
         await expect(refOnLine(page, '"target": 9')).toBeVisible();
 
-        expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+        expect((await audit(page)).violations).toEqual([]);
     });
 });
 
@@ -704,7 +694,11 @@ test.describe("Playbook tab — the Speakers tag facet", () => {
         await page.locator('.facet-popover input[value="#role=merchant"]').click();
         await expect(panel(page, "Speakers").locator("tbody tr")).toHaveCount(1);
 
-        expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+        // The facet click leaves the pointer on a panel header, and axe audits whatever is hovered.
+        // Park it, then audit the settled state (see `audit`).
+        await page.mouse.move(0, 0);
+
+        expect((await audit(page)).violations).toEqual([]);
     });
 });
 
@@ -749,11 +743,7 @@ test.describe("Playbook tab — the Nodes table", () => {
         expect(cursorLine).toBe("    {");
 
         // The line two below the opener is the node's own declaration, the one the target named.
-        const below = await page.evaluate(() => {
-            const lines = [...document.querySelectorAll(".playbook-source .cm-line")];
-            const at = lines.indexOf(document.querySelector(".playbook-source .cm-activeLine")!);
-            return lines[at + 2]?.textContent ?? null;
-        });
+        const below = await lineBelowActive(page, 2);
         expect(below).toContain('"id": 1');
     });
 
@@ -769,11 +759,7 @@ test.describe("Playbook tab — the Nodes table", () => {
         await expect(ways).toHaveCount(2);
         await ways.nth(1).click();
 
-        const below = await page.evaluate(() => {
-            const lines = [...document.querySelectorAll(".playbook-source .cm-line")];
-            const at = lines.indexOf(document.querySelector(".playbook-source .cm-activeLine")!);
-            return lines[at + 2]?.textContent ?? null;
-        });
+        const below = await lineBelowActive(page, 2);
         expect(below).toContain('"id": 9');
     });
 
@@ -801,14 +787,7 @@ test.describe("Playbook tab — the Nodes table", () => {
                 .locator("td")
                 .nth(3)
                 .locator("[data-jump]");
-        const revealed = () =>
-            page.evaluate(() => {
-                const lines = [...document.querySelectorAll(".playbook-source .cm-line")];
-                const at = lines.indexOf(
-                    document.querySelector(".playbook-source .cm-activeLine")!,
-                );
-                return lines[at + 2]?.textContent ?? null;
-            });
+        const revealed = () => lineBelowActive(page, 2);
 
         await ways().nth(1).focus();
         await page.keyboard.press("Enter");
@@ -842,7 +821,11 @@ test.describe("Playbook tab — the Nodes table", () => {
                 .nth(cell)
                 .evaluate((node) => getComputedStyle(node).backgroundColor);
 
-        expect(await background(1, 0)).not.toBe(await background(3, 0));
+        // Polled rather than read once: the highlight follows the pointer and is cleared while a
+        // table re-renders, so a single read can catch both rows before the tint returns.
+        await expect
+            .poll(async () => (await background(1, 0)) !== (await background(3, 0)))
+            .toBe(true);
     });
 
     test("keeps its three short columns on one line in a narrow viewport", async ({ page }) => {
