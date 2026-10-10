@@ -1,4 +1,4 @@
-# Quoted speech
+# Quoted Speech
 
 > [!NOTE]
 > Status: **proposed** — the rule is designed here and not yet built. It gives a
@@ -7,7 +7,7 @@
 
 ## Table of contents
 
-- [Quoted speech](#quoted-speech)
+- [Quoted Speech](#quoted-speech)
   - [Table of contents](#table-of-contents)
   - [Goal and scope](#goal-and-scope)
   - [Functionality checklist](#functionality-checklist)
@@ -20,9 +20,10 @@
     - [D1 — The pair is a delimiter, removed before fragments](#d1--the-pair-is-a-delimiter-removed-before-fragments)
     - [D2 — The pair must enclose the whole speech](#d2--the-pair-must-enclose-the-whole-speech)
     - [D3 — Prose is the speech's top-level text](#d3--prose-is-the-speechs-top-level-text)
-    - [D4 — The strip runs in LineBuilder after the condition and speaker](#d4--the-strip-runs-in-linebuilder-after-the-condition-and-speaker)
+    - [D4 — The strip runs in LineBuilder after the condition and speaker](#d4--the-strip-runs-in-linebuilder-after-the-leading-readers)
     - [D5 — The clip narrows spans and keeps the escape flag](#d5--the-clip-narrows-spans-and-keeps-the-escape-flag)
     - [D6 — No verbatim mode](#d6--no-verbatim-mode)
+    - [D7 — One table holds the delimiter pairs](#d7--one-table-holds-the-delimiter-pairs)
   - [Markdown interaction](#markdown-interaction)
   - [Diagnostics](#diagnostics)
   - [Error and boundary cases](#error-and-boundary-cases)
@@ -65,20 +66,21 @@ marks (a host choice), and the unclosed-quote warning (a follow-up rule, below).
 
 ## Ubiquitous language
 
-| Term              | Meaning                                                                                                                |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| **Quoted speech** | a speech whose prose begins and ends with an unescaped `"`                                                             |
-| **Pair**          | the opening and closing quotes of a quoted speech                                                                      |
-| **Delimiter**     | punctuation that bounds a construct and is not part of it                                                              |
-| **Prose**         | the speech's top-level text inlines — where the pair must sit (D3)                                                     |
-| **Edge text**     | the first and last text inline of the speech's prose, where the pair lives                                             |
-| **Escape flag**   | the front end's record that an inline's first character was escaped ([front-end D6](../core/Markdown%20Front-End.md))  |
+| Term                | Meaning                                                                                                                |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| **Quoted speech**   | a speech whose prose begins and ends with an unescaped `"`                                                             |
+| **Pair**            | one entry in the delimiter table: an opening and a closing character (D7)                                              |
+| **Delimiter table** | the one place the pairs are declared (D7)                                                                              |
+| **Delimiter**       | punctuation that bounds a construct and is not part of it                                                              |
+| **Prose**           | the speech's top-level text inlines — where the pair must sit (D3)                                                     |
+| **Edge text**       | the first and last text inline of the speech's prose, where the pair lives                                             |
+| **Escape flag**     | the front end's record that an inline's first character was escaped ([front-end D6](../core/Markdown%20Front-End.md))  |
 
 ## Writer-facing behavior
 
 ````markdown
 Alice: "Hello, Bob!"          →  Hello, Bob!            the pair is removed
-Alice: " Hello, Bob!"         →   Hello, Bob!           a leading space survives
+Alice: " Hello, Bob!"         →   Hello, Bob!           one leading space is spoken
 Alice: "Yes," he said, "no."  →  "Yes," he said, "no."  not enclosed: quotes kept
 Alice: He is 5\" tall.        →  He is 5" tall.         an escaped quote is literal
 Alice: ""                     →  (nothing)              an empty speech, as `Alice:`
@@ -96,8 +98,9 @@ is why this note has no EBNF and the other language notes do.
 
 An enclosing pair is stripped only when both hold:
 
-1. The speech's **prose** begins with `"` and ends with `"` (D3).
-2. No other unescaped `"` appears in that prose.
+1. The speech's **prose** begins with the pair's opening character and ends
+   with its closing one (D3, D7).
+2. No other unescaped delimiter character appears in that prose.
 
 Everything else keeps its quotes. The test is deliberately narrow: stripping the
 first and last quote of a speech that holds others would corrupt it —
@@ -125,6 +128,13 @@ The design takes **Ren'Py minus the requirement**: quoting is available as a
 delimiter when a writer wants one, and absent otherwise. Neither model asks the
 host to strip anything, because a delimiter never reaches the AST.
 
+**Why a delimiter, not an entity.** `&#32;Hello` writes a leading space today, so
+the pair buys a spelling rather than a capability. It earns that: `" Hello"` reads
+as the speech it is, where an entity is an encoded character a writer has to look
+up, and the host that renders the line decides what the space looks like. Interior
+spacing stays outside this rule (D6), so the spacing work neither blocks it nor
+changes it.
+
 ## Architecture
 
 ```mermaid
@@ -144,8 +154,9 @@ flowchart TD
 | `TextInline`               | text, parsed spans, and escape provenance                      | none: the clip rebuilds two instances in place               |
 | `MarkdownInlineExtensions` | text-inline helpers (`TrimLeadingWhitespace`)                  | one shared rebuild, so the flag and both spans stay in step  |
 
-The strip lives in **`LineBuilder`**, over the group of inlines that makes the
-speech, after the condition and the speaker are split off and before any fragment is built.
+The strip lives in **`LineBuilder.Assembler.Build()`**, on the inlines remaining
+after the leading readers, immediately before the inline walk builds the fragments
+(D4).
 
 **Why not the front end.** The speech's boundary is not known when Markdown is
 converted: a line's prefix and condition are still in the text, so the conversion
@@ -217,16 +228,28 @@ entity writes a false friend too: `&#32;Hello` is a leading space without quotin
 which is why quoting is *how a writer says* the space is meant rather than the only
 bytes that can produce one.
 
-### D4 — The strip runs in LineBuilder after the condition and speaker
+### D4 — The strip runs in LineBuilder, after the leading readers
 
-Order is load-bearing. The condition is split off first, then the speaker prefix, and
-strip runs on what remains:
+The strip runs on the inlines that remain after the leading readers, immediately
+before the inline walk builds the fragments: `Assembler.Build()`, on `_remaining`,
+just before `inlineBuilder.Build(_remaining, diagnostics)`. "The speech" is not quite
+the input, because `ReadCondition` leaves a condition that guards a jump in place and
+`ReadSpeaker` does nothing when the head is not text; what arrives is the group minus
+whatever the readers claimed, and the prose projection (D3) makes those leftovers
+harmless.
 
-- A pair that spans the whole line (`Alice: " Hello"`) can only be tested after the
+Order matters for three reasons:
+
+- A pair that spans the whole line (`Alice: " Hello"`) is only visible after the
   prefix is gone.
-- The glyph already opens a quoted **speaker name** (`"@alice": Hi`) and a quoted
-  key inside a code span. A prefix wins: only what remains after a prefix can be
-  quoted, and stripping first could re-read a speech as a prefix.
+- Stripping first can expose a code span at the head of the speech, which
+  `ReadCondition` would then read as the line's guard.
+- Stripping before `StyledSpeakerPrefixDetector.Report` turns `"*Alice*: Hi"` —
+  silent today, because its head is the quote and not the styling — into `DLG1107`.
+
+The glyph already opens a quoted **speaker name** (`"@alice": Hi`) and a quoted key
+inside a code span; a prefix wins, and only what remains after a prefix can be
+quoted.
 
 ### D5 — The clip narrows spans and keeps the escape flag
 
@@ -244,6 +267,9 @@ because its first character is the unescaped quote the test just matched — so 
 leading rebuild has nothing to clear, and saying so is cheaper than a case that
 cannot happen.
 
+The clip is not the whitespace trimmer: `TrimLeadingWhitespace` removes every
+leading space, and using it here would eat the one space this rule exists to keep.
+
 `TextInline` keeps escape provenance in a field beside its spans, so a rebuilt
 inline has three things to keep in step. Two sites rebuild text inlines today
 (`LineBuilder.RemoveSpeakerPrefix`, `MarkdownInlineExtensions.TrimLeadingWhitespace`,
@@ -259,6 +285,21 @@ speech's first character. Spaces inside are ordinary speech text: quoting neithe
 collapses them nor protects them. Writers coming from other tools may expect quotes
 to mean verbatim; the language's answer is that a sequence of spaces is never a way to
 say anything a reader cannot see.
+
+### D7 — One table holds the delimiter pairs
+
+The rule reads its delimiter pairs from one table instead of writing `"` into the
+test, the count, and the clip. Today the table holds a single symmetric pair
+(`"`/`"`); a later language variant adds a pair there — Chinese `“…”`, or corner
+brackets — and the enclosure test, the interior count, and the clip follow without
+change, because each works from the pair's two characters rather than a literal.
+That a pair may open and close with different characters is why the test reads an
+opening character at the prose's start and a closing one at its end, instead of
+comparing one character twice. Escaping stays per pair: the straight pair escapes
+with a backslash, and a pair that needs its own spelling declares it there.
+
+This is a seam, not a plan: no second pair is designed here, and nothing in the rule
+depends on there ever being one.
 
 ## Markdown interaction
 
@@ -297,6 +338,13 @@ is a separate rule, still to be written (see Open questions).
 | Quote inside a game call (`f("x")`)             | the call's quotes are not prose → the pair still delimits (D3)                                                                |
 | Styling at the pair (`"**Bold**"`)              | quoted (pair top-level); `**"Bold"**` is not (pair inside the emphasis) (D3)                                                  |
 | Tag after the pair (`"Hello" #mood=happy`)      | the speech does not end at the quote → nothing strips (D3)                                                                    |
+| Jump after the pair                             | the jump is part of the speech → nothing strips; the guide puts the jump inside the pair (D2)                                 |
+| Jump inside the pair                            | strips; the arrow is still a jump, and a dangling one still warns `DLG1113` (D2)                                              |
+| Image or link after the pair                    | strips: the closing quote is the prose's last character (D2)                                                                  |
+| Image or link after a space                     | not stripped: the prose's last character is a space (Open questions)                                                          |
+| Weight before the pair                          | the weight is split off by the choice reader before the strip → strips (D4)                                                   |
+| Weight inside the pair                          | the code span is not split off as a weight, so it reads as a game call → `DLG1102` (D3, D4)                                   |
+| Condition before the pair                       | the condition is read first, then the pair strips (D4)                                                                        |
 | Entity quotes (`&quot;Hello&quot;`)             | entities participate: the pair strips, and the edge inlines empty whole (D3, D5)                                              |
 | Quoted speech in a choice item (`- "Hi"`)       | the choice body runs the same build → quoted there too                                                                        |
 
@@ -308,28 +356,30 @@ is a separate rule, still to be written (see Open questions).
 - **Downstream:** the [transpiler note](../core/Markdown%20to%20Dialogue%20AST%20Transpiler.md)'s
   inline walk (D7) builds speech fragments from the clipped inlines; Desugar and the playbook see
   a speech without the pair, exactly as if it had been written unquoted.
-- **This change also updates the transpiler note** with a boundary-table row for quoted
-  speech and a `LineBuilder.build` step, the way Symbol Escape's Integration records
-  its own change.
-- **The guide:** `speakers-and-lines.md` gains a *Quoting speech* section stating
-  this rule and the leading-space idiom; its whitespace section stops claiming to be
-  the "single, explicit way to preserve leading whitespace" and points at the new
-  section, and the syntax summary gains a quoting row.
-- **Two sibling notes go stale** with this change and are corrected alongside it:
-  the [Symbol Escape](../language/Symbol%20Escape.md) HTML-entity row and the
-  [Dangling Arrow](../diagnostics/Dangling%20Arrow%20Diagnostic.md) `\=>` row both
-  say the front end keeps entities as source text, which the entity projection
-  changed.
+- **The transpiler note** carries the pointer and the boundary row for this rule; the
+  implementation adds the strip and its tests there.
+- **The guide:** `speakers-and-lines.md` gains a *Quoting speech* section in the
+  page's Written/Display/Interpreted table style, stating this rule, the leading-space
+  idiom in words, and the jump caveat; its whitespace section keeps its pointer to
+  quoting but stops calling it the "single, explicit way" to keep a leading space;
+  and the syntax summary gains a quoting row.
+- **A drive-by correction:** the [Symbol Escape](../language/Symbol%20Escape.md)
+  HTML-entity row said the front end keeps entities as source text. It now says what
+  happens: an entity decodes to the character it names as its own text, so `&#35;`
+  writes a lone `#` rather than an escape of the sigil.
 - **No shipped script changes:** no compiled example or conformance source has a
   fully quoted speech, so no golden or corpus playbook moves.
 
 ## Testability
 
 - **`LineBuilder` unit tests**, on inline groups built through the front-end parser:
-  a stripped pair, interior quotes left alone, escaped edges and interior escape
-  flags, an empty quoted speech, a lone quote, a soft-wrapped pair, a quote inside a
-  game call, styling at and inside the pair, a tag after it, and a valued tag with
-  escaped quotes inside it.
+  a stripped pair, a leading-space speech, interior quotes left alone, escaped
+  edges and interior escape flags, an empty quoted speech, a lone quote, a
+  soft-wrapped pair, a quote inside a game call, styling at and inside the pair, a
+  tag after it, and a valued tag with escaped quotes inside it.
+- **The headline behavior, end to end:** `Alice: " Hello"` reaches the playbook as
+  a speech beginning with one space. A `LineBuilder` test asserts the fragment's text
+  and both spans, and one playbook-level test walks the whole pipeline.
 - **A `BlockBuilder` test** covers a quoted speech inside a choice item.
 - **An escape-provenance test**: a rebuilt edge inline still carries
   `IsFirstCharacterEscaped`, with both spans consistent — the flag is the provenance,
@@ -341,8 +391,13 @@ is a separate rule, still to be written (see Open questions).
 
 - **The unclosed-quote warning** — a speech with an odd number of quotes is almost
   always a typo, and it will be diagnosed by its own rule, whose fix needs an
-  unambiguous target. It is designed in conversation with this rule and not yet
-  written down.
+  unambiguous target. It is the next component on this branch: its own design note
+  and its own review loop, after this rule ships.
+- **Trailing whitespace at the close.** The pair must end the prose, so
+  `"Hi!"![x](y)` strips while `"Hi!" ![x](y)` — one space before the image — does not.
+  That switch is invisible to a writer and is left standing deliberately: ignoring
+  trailing whitespace would split the last text inline, and a diagnostic that points
+  the space out is the likelier remedy. Tracked for a later pass.
 - **Interior whitespace.** This rule deliberately inherits the language's current
   spacing behavior instead of defining it. When spacing is specified, a quoted
   speech inherits the answer unchanged.

@@ -217,8 +217,8 @@ what the context admits (`Supports`) and whether `=>` is a jump (`SupportsJumps`
 allowed leaves, dropping `jump` where jumps are off. It honors the
 `TextInline` escape flag, so `\#word` and `\=>` never become a `Tag` or a
 `JumpIndicator` (see [Symbol Escape](../language/Symbol%20Escape.md)). A speech's own enclosing quotes are the language's other
-enclosing rule, stripped in `LineBuilder` after the condition and speaker are split
-off; see [Quoted Speech](../language/Quoted%20Speech.md).
+enclosing rule, stripped in `LineBuilder` on what remains after the leading readers
+and before the fragments are built; see [Quoted Speech](../language/Quoted%20Speech.md).
 
 ### D8 — Parsers produce data; builders produce nodes and diagnostics
 
