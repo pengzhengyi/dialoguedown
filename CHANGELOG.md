@@ -30,6 +30,10 @@ changes easy to categorize.
   its row in the Problems panel. The dangling-arrow warning's fix escapes the arrow. See
   [Diagnostic quick fixes](docs/contributing/design-notes/visualization/editor/Diagnostic%20Quick%20Fixes.md).
 
+- **Fix all** — the Problems panel applies every fixable problem's preferred fix in one edit, so a
+  script with many repairs is corrected in a click; one undo reverts the batch. See
+  [Fix all diagnostics](docs/contributing/design-notes/visualization/editor/Fix%20All%20Diagnostics.md).
+
 - **Literal punctuation** — a backslash writes the next ASCII punctuation character
   literally, so a script can spell a literal tag (`\#word`, `\##default`) or arrow (`\=>`)
   in prose, and escaping a speaker-prefix element keeps the line in the default voice. The
@@ -115,6 +119,13 @@ changes easy to categorize.
   jump compiles to a blank line in the menu, which the compiler now points at instead of leaving
   for a playtest to find. See
   [the error catalog](docs/guide/error-codes.md#dlg2017).
+
+- **A query in a label** — a link's text, an image's alt text, or a menu option written as a jump
+  can now hold a query (`` - => [Ask `"CompanionName"` to join](#join) ``), filled like one in
+  speech. A command in a label reports `DLG1103`, since a label is shown whole and the command
+  would never run; a condition there reports `DLG1106`. Before, every code span in a label was
+  silently kept as its literal text. See
+  [Game Calls in Labels](docs/contributing/design-notes/language/Game%20Calls%20in%20Labels.md).
 
 ### Changed
 

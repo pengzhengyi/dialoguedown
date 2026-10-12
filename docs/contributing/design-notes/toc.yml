@@ -36,6 +36,8 @@
     href: runtime/Asking the World.md
   - name: Speaking a Line
     href: runtime/Speaking a Line.md
+  - name: Offering a Choice
+    href: runtime/Offering a Choice.md
 - name: Language constructs
   items:
   - name: Progression Order
@@ -54,6 +56,8 @@
     href: language/Block Controls.md
   - name: Control Line
     href: language/Control Line.md
+  - name: Game Calls in Labels
+    href: language/Game Calls in Labels.md
   - name: Cross-File Jump Resolution
     href: language/Cross-File Jump Resolution.md
 - name: Configuration
@@ -122,6 +126,8 @@
       href: visualization/editor/Diagnostics Overlay.md
     - name: Diagnostic Quick Fixes
       href: visualization/editor/Diagnostic Quick Fixes.md
+    - name: Fix All Diagnostics
+      href: visualization/editor/Fix All Diagnostics.md
     - name: Heading Anchors
       href: visualization/editor/Heading Anchors.md
     - name: Unmodeled Markdown Highlighting
