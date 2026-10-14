@@ -148,6 +148,15 @@ internal static class DiagnosticCatalog
         DiagnosticCategory.Syntax,
         DiagnosticSeverity.Info);
 
+    /// <summary>DLG1115 — emphasis is written around a jump or its link, not inside its label.</summary>
+    public static readonly DiagnosticDescriptor StyledJump = new(
+        "DLG1115",
+        "Styled jump",
+        "A jump cannot be styled. To show its words styled, put the styling inside the "
+            + "brackets: `=> [**The market**](#the-market)`.",
+        DiagnosticCategory.Syntax,
+        DiagnosticSeverity.Error);
+
     // Semantic — DLG2xxx: a problem in what the script means, such as a reference that does not
     // resolve.
 

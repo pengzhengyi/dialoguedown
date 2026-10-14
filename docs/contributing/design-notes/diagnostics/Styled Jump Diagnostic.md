@@ -55,7 +55,7 @@
 | `- => [**Go to the market**](#market)` | No diagnostic: the label is styled, not the jump |
 | `Alice: **Follow me.** => [the market](#market)` | No diagnostic: the emphasis ends before the jump |
 
-> **DLG1115** — A jump can't be styled. To show its words styled, put the styling
+> **DLG1115** — A jump cannot be styled. To show its words styled, put the styling
 > inside the brackets: `=> [**The market**](#the-market)`.
 
 The proposed entry for the error-code reference, which is generated from the catalog
