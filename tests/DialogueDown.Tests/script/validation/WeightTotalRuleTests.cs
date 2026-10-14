@@ -23,10 +23,9 @@ public sealed class WeightTotalRuleTests
     [Fact]
     public void Check_WeightsBelowOneHundred_WarnsAtTheGroupStart_WithTheTotal()
     {
-        var random = RandomChoices(
-            12,
-            RandomOption(NumberWeight(50), Line(Text("heads"))),
-            RandomOption(NumberWeight(30), Line(Text("tails"))));
+        var heads = RandomOption(NumberWeight(50), Line(Text("heads")));
+        var tails = RandomOption(NumberWeight(30), Line(Text("tails")));
+        var random = RandomChoices(heads, tails) with { Span = new SourceSpan(12, 1) };
 
         var diagnostic = Assert.Single(Check(random));
 
@@ -52,10 +51,9 @@ public sealed class WeightTotalRuleTests
     [Fact]
     public void Check_WeightsSumToZero_ReportsAnError()
     {
-        var random = RandomChoices(
-            7,
-            RandomOption(NumberWeight(0), Line(Text("heads"))),
-            RandomOption(NumberWeight(0), Line(Text("tails"))));
+        var heads = RandomOption(NumberWeight(0), Line(Text("heads")));
+        var tails = RandomOption(NumberWeight(0), Line(Text("tails")));
+        var random = RandomChoices(heads, tails) with { Span = new SourceSpan(7, 1) };
 
         var diagnostic = Assert.Single(Check(random));
 
@@ -75,11 +73,24 @@ public sealed class WeightTotalRuleTests
     }
 
     [Fact]
-    public void Check_ASingleOption_IsAlwaysSelected_SoReportsNothing()
+    public void Check_ASingleOption_IsSparedTheWarningAboutItsTotal()
     {
+        // A lone option with any weight above zero is always selected, so its total is moot.
         var random = RandomChoices(RandomOption(NumberWeight(50), Line(Text("only"))));
 
         Assert.Empty(Check(random));
+    }
+
+    [Fact]
+    public void Check_ASingleZeroWeightOption_ReportsAnError_BecauseItIsNeverSelected()
+    {
+        var never = RandomOption(NumberWeight(0), Line(Text("never")));
+        var random = RandomChoices(never) with { Span = new SourceSpan(5, 1) };
+
+        var diagnostic = Assert.Single(Check(random));
+
+        Assert.Equal(DiagnosticCatalog.ZeroChoiceWeightTotal.Code, diagnostic.Descriptor.Code);
+        Assert.Equal(SourceSpan.EmptyAt(5), diagnostic.Span);
     }
 
     [Fact]
@@ -118,7 +129,7 @@ public sealed class WeightTotalRuleTests
     private static IReadOnlyList<Diagnostic> Check(RandomChoices root)
     {
         var bag = new DiagnosticBag();
-        var document = new DesugaredScriptDocument(new ScriptDocument([root]));
+        var document = DesugaredDocument(root);
         new WeightTotalRule(new DefaultWeightNormalization())
             .Check(DialogueTreeIndex.Build(document), bag);
         return bag.Diagnostics;

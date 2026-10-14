@@ -8,8 +8,9 @@ namespace DialogueDown.Runtime.Stepping;
 
 /// <summary>
 /// What playing a node hands the host — a line's words and commands, a control block's effects, a
-/// menu's options, or the end — and what follows once the host has done what the node asked, or
-/// once the world has answered what a line needs part-way through.
+/// menu's options, a random choice's request for a draw, or the end — and what follows once the
+/// host has done what the node asked, or once the world has answered what a line needs part-way
+/// through.
 /// </summary>
 /// <remarks>
 /// A node is played once the run has arrived at it and the world has answered what it asked, so
@@ -32,7 +33,9 @@ internal static class Playing
         {
             LineNode line => Line(context, position, line, supply, segmentIndex: 0),
             ControlNode control => Control(position, control),
-            ChoiceNode choice => Choosing.Offer(position, choice),
+            ChoiceNode choice => Choosing.Offer(position, choice, supply),
+            RandomChoiceNode random when RandomChoiceShares.TryWorkOut(random, out var shares) =>
+                Drawing.AskForADraw(position, shares),
             EndNode => End(),
             var unplayable => Unplayable(position, unplayable),
         };
@@ -101,7 +104,7 @@ internal static class Playing
     {
         for (var later = segmentIndex + 1; later < segments.Length; later++)
         {
-            if (SpeechTemplate.HasKeys(segments[later].Words))
+            if (SpeechTemplate.HasQueries(segments[later].Words))
             {
                 return later;
             }
@@ -124,7 +127,7 @@ internal static class Playing
     }
 
     // A command can change the world, so the words after it are asked about only once the host has
-    // carried it out. When those words ask nothing, the line goes on at once.
+    // performed it. When those words ask nothing, the line goes on at once.
     private static StepResult AskBeforeContinuing(
         PlayContext context, int position, LineNode line, int segmentIndex) =>
         NodeQuestions.RequiredToPlayFrom(line, segmentIndex).Keys() is { IsEmpty: false } keys
@@ -146,7 +149,7 @@ internal static class Playing
     }
 
     // A control block asks the host for each of its effects in the order written, and the run
-    // waits until the host has carried them out.
+    // waits until the host has performed them.
     private static StepResult Control(int position, ControlNode control) =>
         new(
             new PlayState(new AwaitingDone(position, new Resume.FromNodeEnd())),
@@ -154,12 +157,13 @@ internal static class Playing
 
     private static StepResult End() => new(new PlayState(new AtEnd()), [new Ended()]);
 
-    // Refused rather than answered with no events, which would look like a hang.
+    // Refused rather than answered with no events, which would look like a hang. A random choice
+    // comes here when only the world can say what its shares are.
     private static StepResult Unplayable(int position, Node unplayable) =>
         StepResults.Refuse(
             position,
             RefusalReason.UnplayableNode,
-            $"This build cannot play a node of kind {unplayable.GetType().Name} yet.");
+            $"This build cannot play node {position}, of kind {unplayable.GetType().Name}, yet.");
 
     // Nothing new is said, and nothing is left for the host to answer, so the player has the turn.
     private static StepResult WaitForThePlayer(int position) =>
@@ -184,6 +188,6 @@ internal static class Playing
             [
                 new Refused(
                     RefusalReason.Misplaced,
-                    $"There is nothing to continue at {waiting.Describe()}, so there is no Supply to take there."),
+                    $"There is nothing to continue {waiting.Describe()}, so there is no Supply to take there."),
             ]);
 }

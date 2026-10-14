@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using DialogueDown.Runtime.Protocol;
 using DialogueDown.Runtime.Situations;
 using static DialogueDown.Runtime.Tests.StepAssert;
@@ -13,6 +12,15 @@ namespace DialogueDown.Runtime.Tests;
 /// </summary>
 public sealed class RunnerTests
 {
+    public static TheoryData<Command, string> EveryOtherAnswerToADraw() => new()
+    {
+        { new Next(), "A run cannot take Next at node 0, waiting for the host to draw." },
+        { new Done(), "A run cannot take Done at node 0, waiting for the host to draw." },
+        { new Failed("the dice are lost"), "A run cannot take Failed at node 0, waiting for the host to draw." },
+        { Answering(), "A run cannot take Supply at node 0, waiting for the host to draw." },
+        { new Choose(0), "A run cannot take Choose at node 0, waiting for the host to draw." },
+    };
+
     [Fact]
     public void Step_Start_StandsAtTheEntryAndSaysWhatIsThere()
     {
@@ -38,13 +46,16 @@ public sealed class RunnerTests
     [Fact]
     public void Step_NextWhileTheHostHasSomethingToCarryOut_IsRefused()
     {
-        // Reading on here would pass an effect the host has not carried out, and the next node
+        // Reading on here would pass an effect the host has not performed, and the next node
         // might depend on it.
         var context = PlayContextFactory.AnEffectThenALine();
 
         var result = Runner.Step(context, Started(context), new Next());
 
-        AssertRefused(result, RefusalReason.Misplaced, "waiting for the host");
+        AssertRefused(
+            result,
+            RefusalReason.Misplaced,
+            "A run cannot take Next at node 0, waiting for the host.");
         AssertAwaitingDone(result, 0);
     }
 
@@ -55,7 +66,10 @@ public sealed class RunnerTests
 
         var result = Runner.Step(context, Started(context), new Next());
 
-        AssertRefused(result, RefusalReason.Misplaced, "waiting for the host");
+        AssertRefused(
+            result,
+            RefusalReason.Misplaced,
+            "A run cannot take Next at node 0, waiting for the host.");
         AssertAwaitingDone(result, 0);
     }
 
@@ -67,7 +81,10 @@ public sealed class RunnerTests
 
         var result = Runner.Step(context, Started(context), new Next());
 
-        AssertRefused(result, RefusalReason.Misplaced, "waiting for the player to choose");
+        AssertRefused(
+            result,
+            RefusalReason.Misplaced,
+            "A run cannot take Next at node 0, waiting for the player to choose.");
         AssertAwaitingChoice(result, 0);
     }
 
@@ -89,7 +106,66 @@ public sealed class RunnerTests
 
         var result = Runner.Step(context, Started(context), new Choose(0));
 
-        AssertRefused(result, RefusalReason.Misplaced, "cannot take Choose");
+        AssertRefused(result, RefusalReason.Misplaced, "A run cannot take Choose at node 0.");
+        AssertAt(result, 0);
+    }
+
+    [Fact]
+    public void Step_StartAtARandomChoice_AsksTheHostForADraw()
+    {
+        var context = PlayContextFactory.ARandomChoice();
+
+        var result = Runner.Step(context, PlayState.Initial, new Start());
+
+        AssertAskedForADraw(result, 0, 50, 30, 20);
+    }
+
+    [Fact]
+    public void Step_DrawnAtARandomChoice_ArrivesWhereTheRandomOptionItPicksLeads()
+    {
+        // The shares [50, 30, 20] total 100, so a draw of 0.7 stands at 70, inside the second
+        // random option's span of [50, 80).
+        var context = PlayContextFactory.ARandomChoice();
+
+        var result = Runner.Step(context, Started(context), new Drawn(0.7));
+
+        AssertSaid(result, speaker: "Guard", text: "Move along.");
+        AssertAt(result, 2);
+    }
+
+    [Theory]
+    [MemberData(nameof(EveryOtherAnswerToADraw))]
+    public void Step_AnythingButADrawWhileWaitingForOne_IsRefusedAndKeepsWaiting(Command command, string explanation)
+    {
+        // Only the host's draw picks a random option, so moving on, or answering as if something
+        // else had been asked, would leave the random choice without one.
+        var context = PlayContextFactory.ARandomChoice();
+        var waiting = Started(context);
+
+        var result = Runner.Step(context, waiting, command);
+
+        AssertRefused(result, RefusalReason.Misplaced, explanation);
+        Assert.Equal(waiting, result.State);
+    }
+
+    [Fact]
+    public void Step_StartWhileWaitingForADraw_BeginsOver()
+    {
+        var context = PlayContextFactory.ARandomChoice();
+
+        var result = Runner.Step(context, Started(context), new Start());
+
+        AssertAskedForADraw(result, 0, 50, 30, 20);
+    }
+
+    [Fact]
+    public void Step_DrawnAwayFromARandomChoice_IsMisplacedRatherThanUnknown()
+    {
+        var context = PlayContextFactory.OneLine();
+
+        var result = Runner.Step(context, Started(context), new Drawn(0.5));
+
+        AssertRefused(result, RefusalReason.Misplaced, "A run cannot take Drawn at node 0.");
         AssertAt(result, 0);
     }
 
@@ -165,7 +241,10 @@ public sealed class RunnerTests
         // a driver advance a line by answering a question the run never put.
         var context = PlayContextFactory.TwoLines();
 
-        AssertRefused(Runner.Step(context, Started(context), new Done()), RefusalReason.Misplaced, "cannot take Done");
+        AssertRefused(
+            Runner.Step(context, Started(context), new Done()),
+            RefusalReason.Misplaced,
+            "A run cannot take Done at node 0.");
     }
 
     [Fact]
@@ -179,9 +258,9 @@ public sealed class RunnerTests
             Runner.Step(
                 context,
                 Started(context),
-                new Supply(ImmutableDictionary<string, Answer>.Empty)),
+                Answering()),
             RefusalReason.Misplaced,
-            "cannot take Supply");
+            "A run cannot take Supply at node 0.");
     }
 
     [Fact]
@@ -194,7 +273,7 @@ public sealed class RunnerTests
         AssertRefused(
             Runner.Step(context, PlayState.Initial, new Done()),
             RefusalReason.Misplaced,
-            "no position, before the run has started");
+            "A run cannot take Done before it has started.");
     }
 
     [Fact]
@@ -206,7 +285,7 @@ public sealed class RunnerTests
         AssertRefused(
             Runner.Step(context, ended, new Failed("nothing left to fail")),
             RefusalReason.Misplaced,
-            "the end");
+            "A run cannot take Failed at the end.");
     }
 
     [Fact]
@@ -244,7 +323,7 @@ public sealed class RunnerTests
         AssertRefused(
             Runner.Step(context, Started(context), new Failed("nothing to fail")),
             RefusalReason.Misplaced,
-            "cannot take Failed");
+            "A run cannot take Failed at node 0.");
     }
 
     [Fact]
@@ -280,7 +359,10 @@ public sealed class RunnerTests
     {
         var context = PlayContextFactory.OneLine();
 
-        AssertRefused(Runner.Step(context, PlayState.Initial, new Next()), RefusalReason.NotStarted, "has not started");
+        AssertRefused(
+            Runner.Step(context, PlayState.Initial, new Next()),
+            RefusalReason.NotStarted,
+            "The run has not started, so there is nothing to advance from.");
     }
 
     [Fact]
@@ -291,7 +373,10 @@ public sealed class RunnerTests
 
         var result = Runner.Step(context, ended, new Next());
 
-        AssertRefused(result, RefusalReason.AlreadyEnded, "run is over");
+        AssertRefused(
+            result,
+            RefusalReason.AlreadyEnded,
+            "The run is over, so there is nothing to advance to.");
         Assert.Equal(ended, result.State);
     }
 
@@ -300,7 +385,10 @@ public sealed class RunnerTests
     {
         var context = PlayContextFactory.Of([Line("Alone.", id: 0)], ["Alice"]);
 
-        AssertRefused(Runner.Step(context, Started(context), new Next()), RefusalReason.LeadsNowhere, "leads nowhere");
+        AssertRefused(
+            Runner.Step(context, Started(context), new Next()),
+            RefusalReason.LeadsNowhere,
+            "Node 0 leads nowhere.");
     }
 
     [Fact]
