@@ -114,6 +114,7 @@ marker attests that desugar ran, and tests uphold the invariants.
 | `=> x [a](#b)` | Dangling: only whitespace may separate `=>` from the link; the link stays bare. |
 | `=>` then a line break then a link | Dangling; the link stays bare. |
 | `=>[a](#b)` | Assembled; no whitespace to fold. |
+| `Go=>[a](#b)` | Assembled; the arrow needs no space before it, and `Go` stays as text. |
 | Several jumps in one speech | Each pair assembled; `DLG1003` later flags content after the first. |
 | `=>` inside `StyledText`, a choice, or a branch | Assembled or degraded in place. |
 | A line with a speaker | Unchanged. |
