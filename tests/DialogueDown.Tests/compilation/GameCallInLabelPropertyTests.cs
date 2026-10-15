@@ -7,6 +7,7 @@ using DialogueDown.Playbook.Nodes;
 using DialogueDown.Playbook.Speech;
 using DialogueDown.Tests.Support;
 using static DialogueDown.Tests.Support.CompilationAssert;
+using static DialogueDown.Tests.Support.SpanAssert;
 
 namespace DialogueDown.Tests.Compilation;
 
@@ -114,7 +115,7 @@ public sealed class GameCallInLabelPropertyTests
         var reported = failure.Diagnostics
             .Where(diagnostic => diagnostic.IsError)
             .OrderBy(diagnostic => diagnostic.Span.Start)
-            .Select(diagnostic => (diagnostic.Descriptor.Code, SourceAt(script.Source, diagnostic)));
+            .Select(diagnostic => (diagnostic.Descriptor.Code, SourceAt(script.Source, diagnostic.Span)));
 
         Assert.Equal(rejected.Select(call => (CodeFor(call.Kind), call.Written)), reported);
     }
@@ -163,7 +164,4 @@ public sealed class GameCallInLabelPropertyTests
             ImageFragment image => Descendants(image.Alt).Prepend(fragment),
             _ => [fragment],
         });
-
-    private static string SourceAt(string source, Diagnostic diagnostic) =>
-        source.Substring(diagnostic.Span.Start, diagnostic.Span.Length);
 }

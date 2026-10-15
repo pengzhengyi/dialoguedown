@@ -24,6 +24,18 @@ internal static class SpanAssert
     }
 
     /// <summary>
+    /// The text of <paramref name="source"/> that <paramref name="span"/> covers, after asserting
+    /// the span lies inside the source. For <c>Alice: Hi.</c> and the span <c>(7, 3)</c>, it is
+    /// <c>Hi.</c>; an empty span gives the empty string.
+    /// </summary>
+    public static string SourceAt(string source, SourceSpan span)
+    {
+        AssertAddressesTextThatExists(span, source, "The span");
+
+        return source.Substring(span.Start, span.Length);
+    }
+
+    /// <summary>
     /// Asserts <paramref name="child"/> claims no text outside <paramref name="parent"/>, so a tree
     /// can be searched by position by descending into the child that contains it.
     /// </summary>
