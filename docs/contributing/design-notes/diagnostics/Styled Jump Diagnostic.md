@@ -145,9 +145,12 @@ to the crash.
 
 ### D3 — Point at the jump
 
-The diagnostic's span is the jump's own, from its condition (if any) to the end of its
-link; for a styled link, from the arrow to the end of the link. The emphasis can hold
-other words, and marking those would suggest they are the problem.
+The diagnostic's span runs from the jump's first character to its last, including any
+styling between them. Emphasis around the whole jump is outside it: the span runs from
+the jump's condition (if any) to the end of its link, since that emphasis can hold other
+words, and marking those would suggest they are the problem. Emphasis around the link
+is inside it: the span runs from the arrow through the closing delimiters, and that
+emphasis holds nothing but the link.
 
 ### D4 — A fix moves the styling and nothing else
 
