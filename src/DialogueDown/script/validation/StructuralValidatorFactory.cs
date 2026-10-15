@@ -18,6 +18,7 @@ internal static class StructuralValidatorFactory
             new SingleOptionRandomChoiceRule(),
             new OrphanConditionRule(),
             new CommandInLabelRule(),
+            new StyledJumpRule(),
             new SceneHeadingPlacementRule(),
         ]);
 }
