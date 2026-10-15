@@ -371,6 +371,36 @@ Alice: We should go.
 
 <mark class="dd-mark-fix">Alice: The road was long.</mark></code></pre>
 
+### DLG1115
+
+<span class="dd-sev dd-sev--error">Error</span> · Styled jump
+
+A jump cannot be styled. To show its words styled, put the styling inside the brackets: `=> [**The market**](#the-market)`.
+
+Emphasis styles words, and a jump is not words: it is where the dialogue goes next, so styling around `=>` or around the link after it has nothing to apply to. To make a choice option or a jump's words bold or italic, put the styling inside the brackets, around the label.
+
+<span class="dd-eg-bad">Triggering example</span>
+
+<pre class="dd-example"><code class="nohighlight"># Gate
+Alice: Where to?
+
+- <mark class="dd-mark-bad">**=&gt; [Go to the market](#market)**</mark>
+- =&gt; [Stay](#gate)
+
+# Market
+Bob: Welcome.</code></pre>
+
+<span class="dd-eg-fix">Fix</span>
+
+<pre class="dd-example"><code class="nohighlight"># Gate
+Alice: Where to?
+
+- <mark class="dd-mark-fix">=&gt; [**Go to the market**](#market)</mark>
+- =&gt; [Stay](#gate)
+
+# Market
+Bob: Welcome.</code></pre>
+
 ## Semantic (`DLG2xxx`)
 
 A meaning-level problem found during analysis — a reference that does not resolve, or a conflict.
