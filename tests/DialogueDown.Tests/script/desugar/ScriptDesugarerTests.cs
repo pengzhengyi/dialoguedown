@@ -51,6 +51,22 @@ public sealed class ScriptDesugarerTests
         AssertDefaultSpeaker(silent.Speaker);
     }
 
+    [Fact]
+    public void Desugar_ArrowTouchingItsLink_AssemblesAJump()
+    {
+        var source =
+            """
+            Alice: Go =>[Play](#play)
+            """;
+
+        var spoken = AssertLine(Assert.Single(Desugar(source).Body));
+
+        Assert.Collection(
+            spoken.Speech,
+            first => AssertText(first, "Go "),
+            second => AssertJump(second, "#play"));
+    }
+
     private DesugaredScriptDocument Desugar(string source)
     {
         var document = MarkdownParserFactory.Parse(source);
