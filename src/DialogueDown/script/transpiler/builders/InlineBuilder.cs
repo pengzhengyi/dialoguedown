@@ -71,7 +71,8 @@ internal sealed class InlineBuilder(
                 fragments.Add(new Image(image.Source, Build(image.Alt, labelPolicy, diagnostics), image.Span));
                 break;
             case LinkInline link:
-                fragments.Add(new Link(link.Target, Build(link.Label, labelPolicy, diagnostics), link.Span));
+                fragments.Add(new Link(
+                    link.Target, Build(link.Label, labelPolicy, diagnostics), link.Span, link.LabelSpan));
                 break;
             case CodeSpanInline code:
                 fragments.Add(ConditionReader.Read(code.Content, code.Span)

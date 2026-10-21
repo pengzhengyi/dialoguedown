@@ -68,7 +68,8 @@ internal sealed class JumpAssembler
     {
         var condition = maybeCondition.GetValueOrDefault();
         var from = condition?.Span ?? arrow.Span;
-        return new Jump(link.Target, link.Label, SourceSpan.Covering(from, link.Span), condition);
+        return new Jump(
+            link.Target, link.Label, SourceSpan.Covering(from, link.Span), link.LabelSpan, condition);
     }
 
     // Whether the styling holds only a link, ignoring blanks and looking through nested styling:

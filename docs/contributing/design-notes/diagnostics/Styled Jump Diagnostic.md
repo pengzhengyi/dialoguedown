@@ -257,7 +257,7 @@ path, and its message says so.
 - [ ] `DLG1115` in the catalog: `Syntax`, `Error`, the message above.
 - [ ] `StyledJumpRule`, registered with the structural validator.
 - [ ] `JumpAssembler` reports `DLG1115` instead of `DLG1113` for a styled link.
-- [ ] `Jump` keeps its label span.
+- [x] `Jump` keeps its label span.
 - [ ] `DiagnosticRule`'s reporter takes optional fixes.
 - [ ] The fix, under D4's conditions, with canonical delimiters.
 - [ ] The `DiagnosticDocs` entry, the fix-application test, and the regenerated

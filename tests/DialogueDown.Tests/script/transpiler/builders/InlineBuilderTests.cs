@@ -53,6 +53,17 @@ public sealed class InlineBuilderTests
     }
 
     [Fact]
+    public void Build_Link_KeepsItsLabelSpan()
+    {
+        // [ go ](#scene): the label's text starts at 2
+        var labelSpan = Md.Span(2, 2);
+
+        var speech = Build([Md.Link("#scene", Md.Text("go")) with { LabelSpan = labelSpan }]);
+
+        Assert.Equal(labelSpan, AssertLink(Assert.Single(speech), "#scene").LabelSpan);
+    }
+
+    [Fact]
     public void Build_CodeSpan_BecomesAGameCall()
     {
         var speech = Build([Md.CodeSpan("\"Alice.Mood\"")]);

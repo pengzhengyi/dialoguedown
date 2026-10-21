@@ -59,6 +59,18 @@ public sealed class JumpAssemblerTests
     }
 
     [Fact]
+    public void Jump_KeepsItsLinksLabelSpan()
+    {
+        // => [go](#play): the label's text starts at 4
+        var labelSpan = new SourceSpan(4, 2);
+        var link = Link("#play", Text("go")) with { LabelSpan = labelSpan };
+
+        var jump = AssertJump(Assert.Single(Assemble([JumpIndicator(), link])), "#play");
+
+        Assert.Equal(labelSpan, jump.LabelSpan);
+    }
+
+    [Fact]
     public void BareLink_WithoutAnIndicator_IsUntouched()
     {
         var link = Link("#play", Text("go"));
