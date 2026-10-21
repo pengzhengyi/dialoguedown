@@ -94,4 +94,35 @@ internal readonly record struct SourceSpan
 
         return Covering(nodes[0].Span, nodes[^1].Span);
     }
+
+    /// <summary>
+    /// This span without the whitespace at either edge of the text it covers in
+    /// <paramref name="source"/>; whitespace inside is kept. Over <c>[ Go now ]</c>, the span
+    /// between the brackets trims to <c>Go now</c>. A span of only whitespace trims to the empty
+    /// span at its start.
+    /// </summary>
+    public SourceSpan TrimWhitespace(string source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+
+        var last = End - 1;
+        while (last >= Start && char.IsWhiteSpace(source[last]))
+        {
+            last--;
+        }
+
+        if (last < Start)
+        {
+            return EmptyAt(Start);
+        }
+
+        // No bound needed: source[last] is not whitespace, so the scan stops there at the latest.
+        var first = Start;
+        while (char.IsWhiteSpace(source[first]))
+        {
+            first++;
+        }
+
+        return Inclusive(first, last);
+    }
 }

@@ -1,4 +1,5 @@
 using DialogueDown.Common;
+using static DialogueDown.Tests.Support.SpanAssert;
 
 namespace DialogueDown.Tests.Common;
 
@@ -147,6 +148,54 @@ public sealed class SourceSpanTests
     [Fact]
     public void Covering_NullNodes_Throws() =>
         Assert.Throws<ArgumentNullException>(() => SourceSpan.Covering(null!));
+
+    [Theory]
+    [InlineData("[Go]", "Go")] // no whitespace at the edges: unchanged
+    [InlineData("[  Go]", "Go")] // leading
+    [InlineData("[Go \t]", "Go")] // trailing, of any kind
+    [InlineData("[ Go now ]", "Go now")] // both edges; the space inside is kept
+    [InlineData(" [Go] ", "Go")] // whitespace outside the span is not its to trim
+    public void TrimWhitespace_DropsWhitespaceAtEitherEdgeOfTheCoveredText(
+        string source, string expected)
+    {
+        var span = BetweenBrackets(source);
+
+        var trimmed = span.TrimWhitespace(source);
+
+        Assert.Equal(expected, SourceAt(source, trimmed));
+    }
+
+    [Fact]
+    public void TrimWhitespace_OnlyWhitespace_IsTheEmptySpanAtItsStart()
+    {
+        const string Source = "[   ]";
+
+        var trimmed = BetweenBrackets(Source).TrimWhitespace(Source);
+
+        Assert.Equal(SourceSpan.EmptyAt(1), trimmed); // just after "["
+    }
+
+    [Fact]
+    public void TrimWhitespace_EmptySpan_IsUnchanged()
+    {
+        var trimmed = SourceSpan.EmptyAt(1).TrimWhitespace("[]");
+
+        Assert.Equal(SourceSpan.EmptyAt(1), trimmed);
+    }
+
+    [Fact]
+    public void TrimWhitespace_NullSource_Throws() =>
+        Assert.Throws<ArgumentNullException>(() => SourceSpan.EmptyAt(0).TrimWhitespace(null!));
+
+    /// <summary>
+    /// The span of the text between the <c>[</c> and <c>]</c> that mark it in
+    /// <paramref name="source"/>: in <c>[ Go ]</c>, the span of <c> Go </c>. The brackets must
+    /// hold at least one character.
+    /// </summary>
+    private static SourceSpan BetweenBrackets(string source) =>
+        SourceSpan.Inclusive(
+            source.IndexOf('[', StringComparison.Ordinal) + 1,
+            source.IndexOf(']', StringComparison.Ordinal) - 1);
 
     private sealed record Spanned(SourceSpan Span) : ISpanned;
 }
