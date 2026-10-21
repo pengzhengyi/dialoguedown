@@ -179,10 +179,20 @@ strikethrough. Emphasis written with `_` comes back as `*`, which renders the sa
 
 ### D5 — The jump keeps its label's span
 
-The insertions need the label's own span, between the brackets. A `Jump` keeps only
-its label's fragments and its own span, and a fragment's span can start after an
-escaping backslash (`[\#1 pick]`) or not exist at all (`[]`). The `Link` already
-spans the brackets, so `JumpAssembler` carries the label span onto the `Jump` it folds.
+The insertions need the span of the label's text between its brackets, and nothing a
+`Jump` holds marks it: a fragment's span can start after an escaping backslash
+(`[\#1 pick]`), an empty label (`[]`) has no fragments, and the link's own span also
+covers its target. So the Markdown parser records a label span on each link, and
+`JumpAssembler` carries it onto the `Jump` it folds.
+
+The label runs from the start of the link's first Markdig inline to the end of its
+last, which holds for labels with brackets or code spans, as in ``[a `]` b](#m)``.
+Markdig's own `LinkInline.LabelSpan` does not: it comes from the reference-label
+parser, so it stops at the first `]` and is empty for a label with nested brackets or
+one over 999 characters. The span is trimmed of whitespace at its edges, which places
+D4's insertions inside it, and an empty label gets an empty span just after `[`. A
+reference link, `[Go][ref]`, has its target in a separate definition, so it has no
+label span, and a styled jump over one is reported without a fix.
 
 ### D6 — Rules can report a fix
 
@@ -220,6 +230,7 @@ path, and its message says so.
 | A top-level condition before a styled jump, ``Alice: `"Met"?` **=> [Go](#m)**`` | `DLG1106` as well, since the condition guards nothing it can see. After the fix the condition folds into the jump and both errors clear |
 | An empty label, `**=> [](#m)**` | Reported; the fix removes the emphasis and has no label to style |
 | A label starting with an escape, `**=> [\#1 pick](#m)**` | The insertion goes after the opening bracket, before the backslash |
+| A reference link, `**=> [Go][ref]**` | Reported, no fix: the link has no label span |
 | Emphasis around the arrow only, `**=>** [x](#y)` | Not a styled jump: the arrow dangles, `DLG1113` |
 | Emphasis inside the label | Valid; no diagnostic |
 | Styled jump in a heading or a label | Cannot occur: those policies read `=>` as text |

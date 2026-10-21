@@ -31,7 +31,7 @@ internal sealed class MarkdigMarkdownParser : IMarkdownParser
 
         var parsed = Markdig.Markdown.Parse(source, _pipeline);
         var unmodeled = new MarkdigUnmodeledNodeHandler(source, _policy, context.Diagnostics);
-        return new MarkdigToMarkdownAstConverter(unmodeled).Convert(parsed);
+        return new MarkdigToMarkdownAstConverter(source, unmodeled).Convert(parsed);
     }
 
     private static MarkdownPipeline BuildPipeline() =>
