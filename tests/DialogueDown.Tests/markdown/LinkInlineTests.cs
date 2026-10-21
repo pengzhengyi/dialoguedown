@@ -7,20 +7,22 @@ namespace DialogueDown.Tests.Markdown;
 public sealed class LinkInlineTests
 {
     [Fact]
-    public void Constructor_ExposesTargetLabelAndSpan_AndIsInline()
+    public void Constructor_ExposesTargetLabelAndSpans_AndIsInline()
     {
-        var span = Ast.Span();
+        var span = Ast.Span(0, 27);
+        var labelSpan = Ast.Span(1, 11);
         var label = new MarkdownInline[] { Ast.Text("Play tennis") };
 
-        var inline = new LinkInline("#play-tennis", label, span);
+        var inline = new LinkInline("#play-tennis", label, span, labelSpan);
 
         Assert.Equal("#play-tennis", inline.Target);
         Assert.Equal(label, inline.Label);
         Assert.Equal(span, inline.Span);
+        Assert.Equal(labelSpan, inline.LabelSpan);
         Assert.IsAssignableFrom<MarkdownInline>(inline);
     }
 
     [Fact]
     public void Label_CarriesInlineStructure() =>
-        AssertSingleText(new LinkInline("#x", [Ast.Text("here")], Ast.Span()).Label, "here");
+        AssertSingleText(Ast.Link("#x", Ast.Text("here")).Label, "here");
 }

@@ -44,8 +44,14 @@ internal static class MarkdownAstFactory
         new(text, span, new SourceSpan(span.Start + 1, span.Length - 1),
             isFirstCharacterEscaped: true);
 
+    // An inline link, so it has a label span; a reference link, which has none, sets
+    // LabelSpan to null with a with expression.
     public static LinkInline Link(string? target = null, params MarkdownInline[] label) =>
-        new(target ?? $"#{Faker.Lorem.Slug()}", label.Length == 0 ? [Text()] : label, Span());
+        new(
+            target ?? $"#{Faker.Lorem.Slug()}",
+            label.Length == 0 ? [Text()] : label,
+            Span(),
+            LabelSpan: Span());
 
     public static ImageInline Image(string? source = null, params MarkdownInline[] alt) =>
         new(source ?? $"{Faker.Lorem.Slug()}.png", alt.Length == 0 ? [Text()] : alt, Span());

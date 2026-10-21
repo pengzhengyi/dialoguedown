@@ -11,5 +11,5 @@ namespace DialogueDown.Markdown;
 /// <see langword="null"/> for a reference link such as <c>[Go][ref]</c>.
 /// </summary>
 internal sealed record LinkInline(
-    string Target, IReadOnlyList<MarkdownInline> Label, SourceSpan Span, SourceSpan? LabelSpan = null)
+    string Target, IReadOnlyList<MarkdownInline> Label, SourceSpan Span, SourceSpan? LabelSpan)
     : MarkdownInline(Span);
