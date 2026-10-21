@@ -1,5 +1,6 @@
 using DialogueDown.Diagnostics;
 using DialogueDown.Markdown;
+using static DialogueDown.Tests.Support.MarkdownAstAssert;
 
 namespace DialogueDown.Tests.Support;
 
@@ -17,4 +18,12 @@ public abstract class MarkdigMarkdownParserTestBase
 
     private protected MarkdownDocument Parse(string source, out DiagnosticBag diagnostics) =>
         Parser.Parse(source, DiagnosticsContextFactory.Context(out diagnostics, source));
+
+    /// <summary>
+    /// The one inline of the one paragraph <paramref name="source"/> parses to, such as the link
+    /// in <c>[Go](#m)</c>; a document of any other shape fails the test.
+    /// </summary>
+    private protected TInline ParseSingleInline<TInline>(string source)
+        where TInline : MarkdownInline =>
+        AssertSingleInline<TInline>(AssertSingleBlock<Paragraph>(Parse(source)).Inlines);
 }

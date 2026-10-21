@@ -9,10 +9,8 @@ public sealed class MarkdigMarkdownParserImageTests : MarkdigMarkdownParserTestB
     [Fact]
     public void Parse_Image_ProducesImageInlineWithSourceAndAlt()
     {
-        var document = Parse("![Play tennis](tennis.png)");
+        var image = ParseSingleInline<ImageInline>("![Play tennis](tennis.png)");
 
-        var paragraph = AssertSingleBlock<Paragraph>(document);
-        var image = AssertSingleInline<ImageInline>(paragraph.Inlines);
         Assert.Equal("tennis.png", image.Source);
         AssertSingleText(image.Alt, "Play tennis");
     }
@@ -21,10 +19,8 @@ public sealed class MarkdigMarkdownParserImageTests : MarkdigMarkdownParserTestB
     public void Parse_ImageWithEmptySource_IsAccepted()
     {
         // Syntactically valid; a missing image source is rejected later, not here.
-        var document = Parse("![alt]()");
+        var image = ParseSingleInline<ImageInline>("![alt]()");
 
-        var paragraph = AssertSingleBlock<Paragraph>(document);
-        var image = AssertSingleInline<ImageInline>(paragraph.Inlines);
         Assert.Empty(image.Source);
         AssertSingleText(image.Alt, "alt");
     }
@@ -33,10 +29,8 @@ public sealed class MarkdigMarkdownParserImageTests : MarkdigMarkdownParserTestB
     public void Parse_ImageWithEmptyAlt_IsAccepted()
     {
         // An empty alt is valid; a presentation layer may still render the image.
-        var document = Parse("![](tennis.png)");
+        var image = ParseSingleInline<ImageInline>("![](tennis.png)");
 
-        var paragraph = AssertSingleBlock<Paragraph>(document);
-        var image = AssertSingleInline<ImageInline>(paragraph.Inlines);
         Assert.Equal("tennis.png", image.Source);
         Assert.Empty(image.Alt);
     }
@@ -45,10 +39,8 @@ public sealed class MarkdigMarkdownParserImageTests : MarkdigMarkdownParserTestB
     public void Parse_ImageAltWithCodeSpan_PreservesStructure()
     {
         // An alt is inline content, so a code span inside it is kept as structure.
-        var document = Parse("![a `b` c](x.png)");
+        var image = ParseSingleInline<ImageInline>("![a `b` c](x.png)");
 
-        var paragraph = AssertSingleBlock<Paragraph>(document);
-        var image = AssertSingleInline<ImageInline>(paragraph.Inlines);
         Assert.Equal("x.png", image.Source);
         Assert.Collection(
             image.Alt,

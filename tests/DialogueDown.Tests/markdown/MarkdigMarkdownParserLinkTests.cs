@@ -11,10 +11,8 @@ public sealed class MarkdigMarkdownParserLinkTests : MarkdigMarkdownParserTestBa
     [Fact]
     public void Parse_Link_ProducesLinkInlineWithTargetAndLabel()
     {
-        var document = Parse("[Play tennis](#play-tennis)");
+        var link = ParseSingleInline<LinkInline>("[Play tennis](#play-tennis)");
 
-        var paragraph = AssertSingleBlock<Paragraph>(document);
-        var link = AssertSingleInline<LinkInline>(paragraph.Inlines);
         Assert.Equal("#play-tennis", link.Target);
         AssertSingleText(link.Label, "Play tennis");
     }
@@ -23,10 +21,8 @@ public sealed class MarkdigMarkdownParserLinkTests : MarkdigMarkdownParserTestBa
     public void Parse_LinkLabelWithEmphasis_PreservesStructure()
     {
         // A label is inline content, so its emphasis is kept as structure, not flattened.
-        var document = Parse("[Play *tennis*](#x)");
+        var link = ParseSingleInline<LinkInline>("[Play *tennis*](#x)");
 
-        var paragraph = AssertSingleBlock<Paragraph>(document);
-        var link = AssertSingleInline<LinkInline>(paragraph.Inlines);
         Assert.Equal("#x", link.Target);
         Assert.Collection(
             link.Label,
@@ -43,10 +39,8 @@ public sealed class MarkdigMarkdownParserLinkTests : MarkdigMarkdownParserTestBa
     public void Parse_LinkWithEmptyTarget_IsAccepted()
     {
         // Syntactically valid; an empty jump target is rejected later, not here.
-        var document = Parse("[label]()");
+        var link = ParseSingleInline<LinkInline>("[label]()");
 
-        var paragraph = AssertSingleBlock<Paragraph>(document);
-        var link = AssertSingleInline<LinkInline>(paragraph.Inlines);
         Assert.Empty(link.Target);
         AssertSingleText(link.Label, "label");
     }
@@ -56,10 +50,8 @@ public sealed class MarkdigMarkdownParserLinkTests : MarkdigMarkdownParserTestBa
     {
         // An empty label is syntactically valid; whether a jump needs display text
         // is decided downstream, not here.
-        var document = Parse("[](#x)");
+        var link = ParseSingleInline<LinkInline>("[](#x)");
 
-        var paragraph = AssertSingleBlock<Paragraph>(document);
-        var link = AssertSingleInline<LinkInline>(paragraph.Inlines);
         Assert.Equal("#x", link.Target);
         Assert.Empty(link.Label);
     }
@@ -68,10 +60,8 @@ public sealed class MarkdigMarkdownParserLinkTests : MarkdigMarkdownParserTestBa
     public void Parse_LinkLabelWithCodeSpan_PreservesStructure()
     {
         // A code span inside a label is kept as a CodeSpanInline, not flattened to text.
-        var document = Parse("[a `b` c](#x)");
+        var link = ParseSingleInline<LinkInline>("[a `b` c](#x)");
 
-        var paragraph = AssertSingleBlock<Paragraph>(document);
-        var link = AssertSingleInline<LinkInline>(paragraph.Inlines);
         Assert.Equal("#x", link.Target);
         Assert.Collection(
             link.Label,
@@ -91,19 +81,17 @@ public sealed class MarkdigMarkdownParserLinkTests : MarkdigMarkdownParserTestBa
     [InlineData("[Go]()", "Go")]
     public void Parse_Link_LabelSpanCoversTheLabelBetweenItsBrackets(string source, string label)
     {
-        var document = Parse(source);
+        var link = ParseSingleInline<LinkInline>(source);
 
-        var link = AssertSingleInline<LinkInline>(AssertSingleBlock<Paragraph>(document).Inlines);
         Assert.Equal(label, SourceAt(source, Assert.NotNull(link.LabelSpan)));
     }
 
     [Fact]
     public void Parse_LinkWithEmptyLabel_LabelSpanIsEmptyRightAfterTheOpeningBracket()
     {
-        var document = Parse("[](#m)");
+        var link = ParseSingleInline<LinkInline>("[](#m)");
 
-        var link = AssertSingleInline<LinkInline>(AssertSingleBlock<Paragraph>(document).Inlines);
-        Assert.Equal(new SourceSpan(1, 0), link.LabelSpan);
+        Assert.Equal(SourceSpan.EmptyAt(1), link.LabelSpan);
     }
 
     [Theory]
@@ -113,9 +101,8 @@ public sealed class MarkdigMarkdownParserLinkTests : MarkdigMarkdownParserTestBa
     [InlineData("[ref]: #m\n\n[Go][ref]")]
     public void Parse_ReferenceLink_HasNoLabelSpan(string source)
     {
-        var document = Parse(source);
+        var link = ParseSingleInline<LinkInline>(source);
 
-        var link = AssertSingleInline<LinkInline>(AssertSingleBlock<Paragraph>(document).Inlines);
         Assert.Null(link.LabelSpan);
     }
 }
