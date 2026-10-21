@@ -17,8 +17,10 @@ internal static class StructuralValidatorFactory
             new WeightTotalRule(new DefaultWeightNormalization()),
             new SingleOptionRandomChoiceRule(),
             new OrphanConditionRule(),
+            new KeyNeededBothWaysRule(),
             new CommandInLabelRule(),
             new StyledJumpRule(),
             new SceneHeadingPlacementRule(),
+            new ExtraSpacesRule(),
         ]);
 }

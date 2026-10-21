@@ -157,6 +157,17 @@ internal static class DiagnosticCatalog
         DiagnosticCategory.Syntax,
         DiagnosticSeverity.Error);
 
+    /// <summary>DLG1116 — spaces typed together in speech collapse to one.</summary>
+    public static readonly DiagnosticDescriptor ExtraSpaces = new(
+        "DLG1116",
+        "Spaces typed together collapse",
+        "Spaces typed together collapse, in a Markdown preview and in the game alike, so the extra "
+            + "width here does not show. That is usually what you want, and one space reads the "
+            + "same. To keep the width, write a non-breaking space for each extra space: "
+            + "`a&nbsp;&nbsp; b`.",
+        DiagnosticCategory.Syntax,
+        DiagnosticSeverity.Info);
+
     // Semantic — DLG2xxx: a problem in what the script means, such as a reference that does not
     // resolve.
 
@@ -277,6 +288,15 @@ internal static class DiagnosticCatalog
         "A scene heading must be a document-level block; it cannot appear inside a control branch "
             + "or choice option. Move the heading outside the branch, then jump to that scene when "
             + "the branch should enter it.",
+        DiagnosticCategory.Semantic,
+        DiagnosticSeverity.Error);
+
+    /// <summary>DLG2018 — one line, menu, or random choice needs a key as two kinds of answer.</summary>
+    public static readonly DiagnosticDescriptor KeyNeededBothWays = new(
+        "DLG2018",
+        "Key needed both ways",
+        "'{0}' is used here as {1}, and earlier in this {2} as {3}. The game gives one answer per "
+            + "key for the whole {2}, so it cannot answer both. Use a different key for one of them.",
         DiagnosticCategory.Semantic,
         DiagnosticSeverity.Error);
 
