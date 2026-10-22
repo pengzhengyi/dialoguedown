@@ -150,6 +150,25 @@ public sealed class SourceSpanTests
         Assert.Throws<ArgumentNullException>(() => SourceSpan.Covering(null!));
 
     [Theory]
+    [InlineData(2, 6)] // itself
+    [InlineData(3, 2)] // strictly inside
+    [InlineData(2, 1)] // sharing the start
+    [InlineData(7, 1)] // sharing the end
+    [InlineData(2, 0)] // empty, at the start
+    [InlineData(8, 0)] // empty, at the end
+    public void Contains_ASpanWithinIt_IsTrue(int start, int length) =>
+        Assert.True(new SourceSpan(2, 6).Contains(new SourceSpan(start, length)));
+
+    [Theory]
+    [InlineData(1, 3)] // starts before it
+    [InlineData(6, 3)] // ends after it
+    [InlineData(1, 8)] // around it
+    [InlineData(9, 1)] // after it
+    [InlineData(9, 0)] // empty, past the end
+    public void Contains_ASpanReachingOutside_IsFalse(int start, int length) =>
+        Assert.False(new SourceSpan(2, 6).Contains(new SourceSpan(start, length)));
+
+    [Theory]
     [InlineData("[Go]", "Go")] // no whitespace at the edges: unchanged
     [InlineData("[  Go]", "Go")] // leading
     [InlineData("[Go \t]", "Go")] // trailing, of any kind

@@ -96,6 +96,13 @@ internal readonly record struct SourceSpan
     }
 
     /// <summary>
+    /// Whether <paramref name="other"/> lies wholly within this span: <c>[Go]</c>'s span holds
+    /// the span of <c>Go</c>, and holds itself. An empty span holds no characters, so it lies
+    /// within this one when its position does, either edge included.
+    /// </summary>
+    public bool Contains(SourceSpan other) => Start <= other.Start && other.End <= End;
+
+    /// <summary>
     /// This span without the whitespace at either edge of the text it covers in
     /// <paramref name="source"/>; whitespace inside is kept. Over <c>[ Go now ]</c>, the span
     /// between the brackets trims to <c>Go now</c>. A span of only whitespace trims to the empty
