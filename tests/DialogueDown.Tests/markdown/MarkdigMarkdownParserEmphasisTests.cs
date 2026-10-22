@@ -59,6 +59,31 @@ public sealed class MarkdigMarkdownParserEmphasisTests : MarkdigMarkdownParserTe
         AssertSingleText(inner.Children, "word");
     }
 
+    [Theory]
+    [InlineData("*word*")]
+    [InlineData("_word_")]
+    [InlineData("**word**")]
+    [InlineData("__word__")]
+    [InlineData("~~word~~")]
+    public void Parse_Emphasis_SpanCoversItsDelimiters(string source)
+    {
+        var emphasis = ParseSingleInline<EmphasisInline>(source);
+
+        Assert.Equal(source, SourceText.At(source, emphasis.Span));
+    }
+
+    [Fact]
+    public void Parse_BoldItalic_EachLayerSpansItsOwnDelimiters()
+    {
+        const string Source = "***word***";
+
+        var outer = ParseSingleInline<EmphasisInline>(Source);
+
+        var inner = AssertSingleInline<EmphasisInline>(outer.Children);
+        Assert.Equal("***word***", SourceText.At(Source, outer.Span)); // italic: the outermost *
+        Assert.Equal("**word**", SourceText.At(Source, inner.Span)); // bold: the two inside it
+    }
+
     [Fact]
     public void Parse_CodeSpanInsideBold_StaysParsed()
     {

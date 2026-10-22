@@ -46,6 +46,17 @@ public sealed class InlineBuilderTests
     }
 
     [Fact]
+    public void Build_Emphasis_KeepsTheSpanOfItsDelimiters()
+    {
+        // I **very** do: the emphasis spans from the first * to the last
+        var span = Md.Span(2, 8);
+
+        var speech = Build([Md.Emphasis(MdEmphasisKind.Bold, Md.Text("very")) with { Span = span }]);
+
+        Assert.Equal(span, AssertStyledText(Assert.Single(speech), SpeechStyle.Bold).Span);
+    }
+
+    [Fact]
     public void Build_Image_BecomesImage_RecursingItsAlt()
     {
         var speech = Build([Md.Image("cat.png", Md.Text("a cat"))]);
