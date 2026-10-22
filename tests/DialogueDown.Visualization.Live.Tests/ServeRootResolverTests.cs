@@ -1,5 +1,6 @@
 using DialogueDown.TestSupport;
 using DialogueDown.Visualization.Live.Serving;
+using static DialogueDown.TestSupport.OutputAssert;
 
 namespace DialogueDown.Visualization.Live.Tests;
 
@@ -9,8 +10,8 @@ public sealed class ServeRootResolverTests
     public void Resolve_ImagesInsideFolder_HostsDocumentFolderWithoutPrompting()
     {
         using var tree = new TempTree();
+        var documentDirectory = Path.GetFullPath(tree.Dir("proj"));
         var document = tree.File("proj/scene.dialogue.md");
-        var documentDirectory = Path.GetDirectoryName(Path.GetFullPath(document))!;
         var error = new StringWriter();
 
         var serveRoot = Assert.NotNull(ServeRootResolver.Resolve(
@@ -57,8 +58,8 @@ public sealed class ServeRootResolverTests
     public void Resolve_ImageOutsideFolder_DeclinedFallsBackToDocumentFolder()
     {
         using var tree = new TempTree();
+        var documentDirectory = Path.GetFullPath(tree.Dir("proj"));
         var document = tree.File("proj/scene.dialogue.md");
-        var documentDirectory = Path.GetDirectoryName(Path.GetFullPath(document))!;
 
         var serveRoot = Assert.NotNull(ServeRootResolver.Resolve(
             document, ["../shared/painting.png"], explicitServeRoot: null, new StubConsent(allow: false), new StringWriter()));
@@ -107,7 +108,7 @@ public sealed class ServeRootResolverTests
             document, [], explicitServeRoot: missing, new ThrowingConsent(), error);
 
         Assert.Null(serveRoot);
-        Assert.Contains("The --root folder does not exist", error.ToString());
+        AssertReads(error.ToString(), $"The --root folder does not exist: {missing}");
     }
 
     [Fact]
@@ -122,7 +123,7 @@ public sealed class ServeRootResolverTests
             document, [], explicitServeRoot: elsewhere, new ThrowingConsent(), error);
 
         Assert.Null(serveRoot);
-        Assert.Contains("not inside the --root folder", error.ToString());
+        AssertReads(error.ToString(), $"The document is not inside the --root folder: {elsewhere}");
     }
 
     [Fact]

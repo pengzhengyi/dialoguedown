@@ -1,6 +1,7 @@
 using System.Reflection;
 using DialogueDown.Compilation;
 using DialogueDown.ConfigurationLoader;
+using DialogueDown.Play.Tui;
 using DialogueDown.Playbook;
 using DialogueDown.Runtime;
 using DialogueDown.Visualization;
@@ -21,7 +22,9 @@ internal static class Architecture
     public const string Visualization = "DialogueDown.Visualization";
     public const string VisualizationLive = "DialogueDown.Visualization.Live";
     public const string ConfigurationLoader = "DialogueDown.ConfigurationLoader";
+    public const string ConfigurationLoaderToml = "DialogueDown.ConfigurationLoader.Toml";
     public const string Playbook = "DialogueDown.Playbook";
+    public const string Play = "DialogueDown.Play";
     public const string Runtime = "DialogueDown.Runtime";
 
     // Core internal layers.
@@ -40,6 +43,7 @@ internal static class Architecture
 
     // External libraries that some layers must not depend on.
     public const string Markdig = "Markdig";
+    public const string Tomlyn = "Tomlyn";
     public const string SpectreConsole = "Spectre.Console";
     public const string Godot = "Godot";
     public const string SystemConsole = "System.Console";
@@ -63,6 +67,9 @@ internal static class Architecture
     /// <summary>The runner that plays a playbook, which a game embeds without the compiler.</summary>
     public static readonly Assembly RuntimeAssembly = typeof(Runner).Assembly;
 
+    /// <summary>The terminal player: the presentation a driver shows a run through.</summary>
+    public static readonly Assembly PlayAssembly = typeof(PlayerConsole).Assembly;
+
     /// <summary>
     /// The command-line front-end. Loaded by name because the CLI exposes no public
     /// type to anchor with <c>typeof</c> — even its entry point is the internal
@@ -77,6 +84,7 @@ internal static class Architecture
         CoreAssembly,
         PlaybookAssembly,
         RuntimeAssembly,
+        PlayAssembly,
         ConfigurationLoaderAssembly,
         VisualizationAssembly,
         VisualizationLiveAssembly,

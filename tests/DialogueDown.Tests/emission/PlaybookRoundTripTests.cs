@@ -17,9 +17,6 @@ namespace DialogueDown.Tests.Emission;
 /// </remarks>
 public sealed class PlaybookRoundTripTests
 {
-    // Modest so the property runs in the ordinary suite.
-    private const int Samples = 200;
-
     private const string ScriptName = "generated.dialogue.md";
 
     /// <summary>
@@ -44,7 +41,7 @@ public sealed class PlaybookRoundTripTests
             });
 
     /// <summary>
-    /// A playbook the writer produced is one the reader accepts.
+    /// A playbook <c>PlaybookWriter</c> produces is one <see cref="PlaybookReader"/> accepts.
     /// </summary>
     /// <remarks>
     /// The reader throws <see cref="InvalidPlaybookException"/> on a document it judges malformed;
@@ -79,6 +76,5 @@ public sealed class PlaybookRoundTripTests
                     {
                         invariantHolds(success, source);
                     }
-                },
-                iter: Samples);
+                });
 }

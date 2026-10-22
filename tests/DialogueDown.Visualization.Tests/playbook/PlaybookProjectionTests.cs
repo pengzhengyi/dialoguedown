@@ -1,8 +1,8 @@
 using System.Text.Json;
-using DialogueDown.Compilation;
 using DialogueDown.Emission;
 using DialogueDown.Playbook;
 using DialogueDown.Visualization.Playbook;
+using DialogueDown.Visualization.Tests.Support;
 
 namespace DialogueDown.Visualization.Tests.Playbook;
 
@@ -53,8 +53,9 @@ public sealed class PlaybookProjectionTests
         // so it is not asserted.
         Assert.Contains("core", metadata.Requires);
         Assert.Equal(0, metadata.Entry);
-        Assert.True(metadata.NodeCount > 0, "A compiled script has nodes to play.");
-        Assert.True(metadata.AnchorCount > 0, "The script has a heading, so it has an anchor.");
+        // Alice's line, the menu, the line each option echoes, and the end.
+        Assert.Equal(5, metadata.NodeCount);
+        Assert.Equal(1, metadata.AnchorCount);
     }
 
     [Fact]
@@ -113,8 +114,5 @@ public sealed class PlaybookProjectionTests
 
     private static PlaybookReport Project(string source) =>
         PlaybookProjection.Project(
-            Compile(source), Script, PlaybookWriterFactory.CreateDefault());
-
-    private static CompilationResult Compile(string source) =>
-        ScriptCompilerFactory.CreateDefault().Compile(source);
+            Pipeline.Compilation(source), Script, PlaybookWriterFactory.CreateDefault());
 }

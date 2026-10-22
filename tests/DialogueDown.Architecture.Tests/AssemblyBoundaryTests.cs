@@ -53,6 +53,20 @@ public sealed class AssemblyBoundaryTests
     }
 
     [Fact]
+    public void ConfigurationLoader_OnlyItsTomlFrontEnd_DependsOnTomlyn()
+    {
+        // The section readers work on the format-neutral configuration tree, so a front end for
+        // another format would not change them.
+        Types.InAssembly(Architecture.ConfigurationLoaderAssembly)
+            .That()
+            .DoNotResideInNamespace(Architecture.ConfigurationLoaderToml)
+            .ShouldNot()
+            .HaveDependencyOnAny(Architecture.Tomlyn)
+            .GetResult()
+            .ShouldPass();
+    }
+
+    [Fact]
     public void Core_DoesNotDependOn_PresentationOrHostLibraries()
     {
         Types.InAssembly(Architecture.CoreAssembly)
@@ -95,6 +109,23 @@ public sealed class AssemblyBoundaryTests
         Types.InAssembly(Architecture.RuntimeAssembly)
             .Should()
             .OnlyHaveDependencyOn("System", Architecture.Playbook, Architecture.Runtime)
+            .GetResult()
+            .ShouldPass();
+    }
+
+    [Fact]
+    public void Play_DependsOnlyOn_ThePlaybookAndSpectre()
+    {
+        // The terminal player renders the playbook's own speech through Spectre.Console. It knows
+        // neither the compiler nor the runner, so the presentation is built and tested without
+        // either of them.
+        Types.InAssembly(Architecture.PlayAssembly)
+            .Should()
+            .OnlyHaveDependencyOn(
+                "System",
+                Architecture.Playbook,
+                Architecture.SpectreConsole,
+                Architecture.Play)
             .GetResult()
             .ShouldPass();
     }

@@ -36,7 +36,7 @@ internal sealed class LineEventsBuilder
         _supply = supply;
     }
 
-    /// <summary>Gets whether a command was taken, which leaves the host something to carry out.</summary>
+    /// <summary>Gets whether a command was taken, which leaves the host something to perform.</summary>
     public bool HasCommand { get; private set; }
 
     /// <summary>Creates a builder that has taken the segments to play.</summary>
@@ -71,8 +71,8 @@ internal sealed class LineEventsBuilder
             AddSaid(segment.Words);
         }
 
-        // Space between two commands, or after the last one, says nothing, so the host is not
-        // sent it.
+        // Words of only collapsible spaces between two commands, or after the last one, say
+        // nothing, so the host is not sent them.
         else if (segment.SaysSomething)
         {
             AddContinued(segment.Words);
@@ -99,5 +99,5 @@ internal sealed class LineEventsBuilder
     // Words without queries are spoken as written. Words with queries are spoken with the words the
     // world gave for each.
     private ImmutableArray<SpeechFragment> AsSpoken(ImmutableArray<SpeechFragment> words) =>
-        _supply is null ? words : SpeechTemplate.Fill(words, _supply.Words);
+        _supply?.Fill(words) ?? words;
 }

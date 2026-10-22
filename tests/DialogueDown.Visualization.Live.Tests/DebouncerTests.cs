@@ -53,17 +53,17 @@ public sealed class DebouncerTests
                 throw new InvalidOperationException("boom");
             }
         }, provider);
-        var timer = provider.Timer!;
+        var timer = provider.Timer;
 
         Assert.Throws<InvalidOperationException>(timer.Fire); // the throwing run propagates
         Assert.Equal(1, runs);
 
-        // A later change re-arms the timer...
-        var armed = timer.ChangeCount;
+        // A later change restarts the timer...
+        var changesBefore = timer.ChangeCount;
         debouncer.Trigger();
-        Assert.True(timer.ChangeCount > armed);
+        Assert.True(timer.ChangeCount > changesBefore);
 
-        // ...and that re-armed fire actually runs the action again.
+        // ...and that restarted timer's fire actually runs the action again.
         timer.Fire();
         Assert.Equal(2, runs);
     }
@@ -84,14 +84,14 @@ public sealed class DebouncerTests
     [Fact]
     public void Trigger_DuringTheAction_CoalescesIntoExactlyOneSerializedFollowUpRun()
     {
-        // A change that lands while the debounced action is still running (a slow compile) must
+        // A change that arrives while the debounced action is still running (a slow compile) must
         // not run concurrently with it; it is coalesced into exactly one follow-up run after the
         // current one finishes, so an older run can never broadcast after a newer one.
         var time = new FakeTimeProvider();
         var runs = 0;
         var maxConcurrent = 0;
         var concurrent = 0;
-        Debouncer? debouncer = null;
+        Debouncer debouncer = null!; // assigned below, before its action can run
         debouncer = new Debouncer(TimeSpan.FromMilliseconds(10), () =>
         {
             var now = Interlocked.Increment(ref concurrent);
@@ -99,7 +99,7 @@ public sealed class DebouncerTests
             runs++;
             if (runs == 1)
             {
-                debouncer!.Trigger(); // a file change arrives mid-run
+                debouncer.Trigger(); // a file change arrives mid-run
             }
 
             Interlocked.Decrement(ref concurrent);
@@ -125,15 +125,15 @@ public sealed class DebouncerTests
     {
         var time = new FakeTimeProvider();
         var runs = 0;
-        Debouncer? debouncer = null;
+        Debouncer debouncer = null!; // assigned below, before its action can run
         debouncer = new Debouncer(TimeSpan.FromMilliseconds(10), () =>
         {
             runs++;
             if (runs == 1)
             {
-                debouncer!.Trigger();
-                debouncer!.Trigger();
-                debouncer!.Trigger();
+                debouncer.Trigger();
+                debouncer.Trigger();
+                debouncer.Trigger();
             }
         }, time);
 
@@ -148,12 +148,12 @@ public sealed class DebouncerTests
     }
 
     [Fact]
-    public void Trigger_AfterDispose_DoesNotRearmTheDisposedTimer()
+    public void Trigger_AfterDispose_DoesNotRestartTheDisposedTimer()
     {
         var provider = new ManualTimeProvider();
         var runs = 0;
         var debouncer = new Debouncer(TimeSpan.FromMilliseconds(10), () => runs++, provider);
-        var timer = provider.Timer!;
+        var timer = provider.Timer;
 
         debouncer.Dispose();
         var changesBefore = timer.ChangeCount;
@@ -167,11 +167,11 @@ public sealed class DebouncerTests
     [Fact]
     public void Fire_AfterDispose_DoesNotRunTheAction()
     {
-        // A timer callback already queued when Dispose lands must not run the action afterward.
+        // A timer callback already queued when Dispose is called must not run the action afterward.
         var provider = new ManualTimeProvider();
         var runs = 0;
         var debouncer = new Debouncer(TimeSpan.FromMilliseconds(10), () => runs++, provider);
-        var timer = provider.Timer!;
+        var timer = provider.Timer;
 
         debouncer.Dispose();
         timer.Fire(); // a late callback races the disposal
@@ -180,29 +180,30 @@ public sealed class DebouncerTests
     }
 
     [Fact]
-    public void Dispose_DuringARun_SkipsTheCoalescedRearm()
+    public void Dispose_DuringARun_SkipsTheCoalescedRestart()
     {
-        // A change arrives mid-run (coalesced into a follow-up), but Dispose lands before the run
-        // finishes: the follow-up rearm must be skipped rather than call Change on a disposed timer.
+        // A change arrives mid-run (coalesced into a follow-up), but Dispose is called before the
+        // run finishes: the follow-up restart must be skipped rather than call Change on a
+        // disposed timer.
         var provider = new ManualTimeProvider();
         var runs = 0;
-        Debouncer? debouncer = null;
+        Debouncer debouncer = null!; // assigned below, before its action can run
         debouncer = new Debouncer(TimeSpan.FromMilliseconds(10), () =>
         {
             runs++;
             if (runs == 1)
             {
-                debouncer!.Trigger(); // coalesced into a pending follow-up
-                debouncer!.Dispose(); // ...but disposal lands before the run returns
+                debouncer.Trigger(); // coalesced into a pending follow-up
+                debouncer.Dispose(); // ...but disposal comes before the run returns
             }
         }, provider);
-        var timer = provider.Timer!;
+        var timer = provider.Timer;
 
         var changesBefore = timer.ChangeCount;
         timer.Fire();
 
         Assert.Equal(1, runs); // no follow-up run
-        Assert.Equal(changesBefore, timer.ChangeCount); // the pending follow-up never re-arms
+        Assert.Equal(changesBefore, timer.ChangeCount); // the pending follow-up never restarts it
         Assert.False(timer.ChangedWhileDisposed);
     }
 
@@ -237,15 +238,19 @@ public sealed class DebouncerTests
     }
 
     // A time provider whose single timer fires only when the test calls Fire(), and that records
-    // how many times it was (re-)armed — enough to drive the debounce deterministically, including
-    // a callback that throws, without depending on a fake clock's post-throw behavior.
+    // how many times it was started or restarted — enough to drive the debounce
+    // deterministically, including a callback that throws, without depending on a fake clock's
+    // post-throw behavior.
     private sealed class ManualTimeProvider : TimeProvider
     {
-        public ManualTimer? Timer { get; private set; }
+        private ManualTimer? _timer;
+
+        public ManualTimer Timer =>
+            _timer ?? throw new InvalidOperationException("The debouncer has not created its timer yet.");
 
         public override ITimer CreateTimer(
             TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period) =>
-            Timer = new ManualTimer(callback, state);
+            _timer = new ManualTimer(callback, state);
     }
 
     private sealed class ManualTimer(TimerCallback callback, object? state) : ITimer

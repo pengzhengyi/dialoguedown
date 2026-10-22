@@ -9,13 +9,10 @@ namespace DialogueDown.Runtime.Tests.Conformance;
 public sealed class PlayableConformanceTests
 {
     // Every case this build cannot play yet, with each reason it gives. Every other case must
-    // conform, so a new case is held to the whole conversation unless it is listed here. A listed
-    // case must give exactly its reasons, so one that starts conforming, or that is held back by
-    // something else, is noticed.
-    private static readonly Dictionary<string, string[]> _notYetPlayable = new(StringComparer.Ordinal)
-    {
-        ["an-unavailable-option"] = [SessionReasons.UnsupportedMenu],
-    };
+    // conform, so a new case is checked against the whole conversation unless it is listed here.
+    // A listed case must give exactly its reasons, so one that starts conforming, or that is held
+    // back by something else, is noticed.
+    private static readonly Dictionary<string, string[]> _notYetPlayable = new(StringComparer.Ordinal);
 
     public static TheoryData<PlayableCase> EveryCase() => [.. Corpora.Playable.Cases()];
 
@@ -29,10 +26,8 @@ public sealed class PlayableConformanceTests
             ? SessionOutcome.NotYetPlayable(reasons)
             : SessionOutcome.Conformed();
 
-        Assert.True(
-            expected.Verdict == outcome.Verdict && expected.Reasons.SequenceEqual(outcome.Reasons),
-            $"{aCase.Name}: expected {expected.Verdict} — {expected.Because}, "
-                + $"but was {outcome.Verdict} — {outcome.Because}");
+        Assert.Equal(expected.Verdict, outcome.Verdict);
+        Assert.Equal(expected.Reasons, outcome.Reasons);
     }
 
     [Fact]
@@ -46,6 +41,8 @@ public sealed class PlayableConformanceTests
             .Select(run => $"{run.Case}: {run.Outcome.Because}")
             .ToList();
 
+        // Assert.True rather than Assert.Empty: xUnit lists only the first few entries and cuts each
+        // one short, which would hide why a case diverged.
         Assert.True(diverged.Count == 0, string.Join(Environment.NewLine, diverged));
     }
 

@@ -73,8 +73,9 @@ and visualization assemblies are unaffected):
 | Cyclomatic complexity | 10 | S1541 |
 | Cognitive complexity | 15 | S3776 |
 
-These are advisory **warnings**, not build errors — treat them as a prompt to
-split a method, introduce a parameter object, or simplify branching. Thresholds
+These are **build errors**, not warnings: a method or file over its limit fails
+the build and CI. Split the method, introduce a parameter object, or simplify the
+branching; do not suppress the rule. Thresholds
 live in [`src/DialogueDown/SonarLint.xml`](../../src/DialogueDown/SonarLint.xml)
 (SonarAnalyzer reads rule parameters only from that file); severities and the
 core-only scope live in [`.editorconfig`](../../.editorconfig). The analyzer is a
@@ -91,10 +92,11 @@ license does not affect the library's MIT license or reach consumers.
   are explicitly *not* violations and must not be "fixed": reading across the
   immutable AST records (`node.Span.Start`) is data navigation, a fluent chain
   (`parser.Or(x).Or(y).Located()`) returns the same abstraction, and third-party
-  APIs (`context.Response.Headers.Location`) follow their own shape. Enforcement is
-  by review for now; an automated depth check is parked in
-  [#217](https://github.com/pengzhengyi/dialoguedown/issues/217) until the runtime
-  introduces stateful object graphs.
+  APIs (`context.Response.Headers.Location`) follow their own shape. Review
+  enforces it: an automated depth check cannot tell data navigation from reaching
+  through behavior without a semantic model, so none is adopted
+  ([#217](https://github.com/pengzhengyi/dialoguedown/issues/217) records the
+  attempt and when to revisit it).
 - Throw **specific, meaningful exceptions** that name the offending input and the
   expectation. Extract non-trivial validation into a small, well-named helper.
 - Use the project **error model** (exception hierarchy, spans, message

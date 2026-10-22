@@ -12,7 +12,7 @@ public sealed class ScriptNodeExtensionsTests
     {
         var speaker = SpeakerNameReference("Alice");
         var speech = Text("hi");
-        var line = new Line(speaker, [speech], SourceSpanFactory.Span());
+        var line = Line(speaker, speech);
 
         Assert.Equal([speaker, speech], line.Children());
     }
@@ -97,7 +97,7 @@ public sealed class ScriptNodeExtensionsTests
     {
         var condition = Condition("Rainy");
         var label = Text("Go");
-        var jump = new Jump("#a", [label], SourceSpanFactory.Span(), condition);
+        var jump = ConditionalJump(condition, "#a", label);
 
         Assert.Equal([condition, label], jump.Children());
     }
@@ -106,7 +106,7 @@ public sealed class ScriptNodeExtensionsTests
     public void Children_SceneHeading_YieldsTitle()
     {
         var title = Text("Scene");
-        var heading = new SceneHeading([title], 1, SourceSpanFactory.Span());
+        var heading = SceneHeading(1, title);
 
         Assert.Equal([title], heading.Children());
     }
@@ -115,7 +115,7 @@ public sealed class ScriptNodeExtensionsTests
     public void Children_SpeakerDeclaration_YieldsTags()
     {
         var tag = CustomTag("main");
-        var declaration = new SpeakerDeclaration("Alice", "A", [tag], SourceSpanFactory.Span());
+        var declaration = SpeakerDeclaration("Alice", "A", tag);
 
         Assert.Equal([tag], declaration.Children());
     }
@@ -124,7 +124,7 @@ public sealed class ScriptNodeExtensionsTests
     public void Children_PartialSpeakerDeclaration_YieldsTags()
     {
         var tag = CustomTag("excited");
-        var partial = new PartialSpeakerDeclaration("A", [tag], SourceSpanFactory.Span());
+        var partial = PartialSpeakerDeclaration("A", tag);
 
         Assert.Equal([tag], partial.Children());
     }
@@ -133,7 +133,7 @@ public sealed class ScriptNodeExtensionsTests
     public void Children_StyledText_YieldsChildren()
     {
         var inner = Text("bold");
-        var styled = new StyledText(SpeechStyle.Bold, [inner], SourceSpanFactory.Span());
+        var styled = StyledText(SpeechStyle.Bold, inner);
 
         Assert.Equal([inner], styled.Children());
     }
@@ -142,7 +142,7 @@ public sealed class ScriptNodeExtensionsTests
     public void Children_Image_YieldsAlt()
     {
         var alt = Text("alt");
-        var image = new Image("a.png", [alt], SourceSpanFactory.Span());
+        var image = Image("a.png", alt);
 
         Assert.Equal([alt], image.Children());
     }
@@ -176,9 +176,9 @@ public sealed class ScriptNodeExtensionsTests
             DefaultSpeaker(),
             SpeakerNameReference("Alice"),
             SpeakerIdReference("A"),
-            new Query("hp", SourceSpanFactory.Span()),
-            new DefaultCommand("wait", SourceSpanFactory.Span()),
-            new CustomCommand("shake", [], SourceSpanFactory.Span()),
+            Query("hp"),
+            DefaultCommand("wait"),
+            CustomCommand("shake"),
             CustomTag("main"),
             ReservedTag("default"),
         ];
@@ -211,6 +211,14 @@ public sealed class ScriptNodeExtensionsTests
     }
 
     [Fact]
+    public void Children_UnhandledFragmentType_Throws()
+    {
+        var fragment = new UnknownFragment(SourceSpanFactory.Span());
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => fragment.Children());
+    }
+
+    [Fact]
     public void TypeChainToScriptNode_YieldsConcreteTypeUpToScriptNode()
     {
         var node = SpeakerNameReference("Alice");
@@ -231,8 +239,8 @@ public sealed class ScriptNodeExtensionsTests
         var speaker = SpeakerNameReference("Alice");
         var hi = Text("hi");
         var go = Text("go");
-        var jump = new Jump("#play", [go], SourceSpanFactory.Span());
-        var line = new Line(speaker, [hi, jump], SourceSpanFactory.Span());
+        var jump = Jump("#play", go);
+        var line = Line(speaker, hi, jump);
 
         Assert.Equal([line, speaker, hi, jump, go], line.DescendantsAndSelf());
     }
@@ -246,10 +254,43 @@ public sealed class ScriptNodeExtensionsTests
     }
 
     [Fact]
+    public void Texts_ReachesTheTextsHeldInsideOtherFragments_InDocumentOrder()
+    {
+        // Take **the ![old](key.png) key** to [the inn](#the-inn).
+        var take = Text("Take ");
+        var the = Text("the ");
+        var old = Text("old");
+        var key = Text(" key");
+        var to = Text(" to ");
+        var inn = Text("the inn");
+        var stop = Text(".");
+        IReadOnlyList<InlineFragment> fragments =
+        [
+            take,
+            StyledText(SpeechStyle.Bold, the, Image("key.png", old), key),
+            to,
+            Link("#the-inn", inn),
+            stop,
+        ];
+
+        Assert.Equal([take, the, old, key, to, inn, stop], fragments.Texts());
+    }
+
+    [Fact]
+    public void Texts_SkipsFragmentsThatAreNotText()
+    {
+        var words = Text("Wait.");
+        IReadOnlyList<InlineFragment> fragments =
+            [words, LineBreak(), DefaultCommand("fade out"), CustomTag("calm")];
+
+        Assert.Equal([words], fragments.Texts());
+    }
+
+    [Fact]
     public void PlainText_ConcatenatesEveryTextFragment()
     {
         IReadOnlyList<InlineFragment> fragments =
-            [Text("Play "), new StyledText(SpeechStyle.Bold, [Text("tennis")], SourceSpanFactory.Span())];
+            [Text("Play "), StyledText(SpeechStyle.Bold, Text("tennis"))];
 
         Assert.Equal("Play tennis", fragments.PlainText());
     }
@@ -319,6 +360,41 @@ public sealed class ScriptNodeExtensionsTests
         Assert.Empty(Choices(Choice(Line(Text("pick")))).Jumps());
     }
 
+    [Fact]
+    public void Shown_ALine_IsWhatItSaysWithoutTheJumpItEndsIn()
+    {
+        var words = Text("Follow me. ");
+        var line = Line(words, Jump("#the-market", Text("the market")));
+
+        Assert.Equal([words], line.Shown());
+    }
+
+    [Fact]
+    public void Shown_AJump_IsItsLabel()
+    {
+        var label = Text("the market");
+        var jump = Jump("#the-market", label);
+
+        Assert.Equal([label], jump.Shown());
+    }
+
+    [Fact]
+    public void Shown_AnOption_IsNothing_ItsLabelIsShownByItsLine()
+    {
+        var line = Line(Text("I'll wait here."));
+        var option = Choice(line);
+
+        Assert.Empty(option.Shown());
+        Assert.Equal(option.Label(), line.Shown());
+    }
+
+    [Fact]
+    public void Shown_ANodeThePlayerNeverSees_IsNothing()
+    {
+        Assert.Empty(SceneHeading("The Tavern").Shown());
+        Assert.Empty(ControlLine(DefaultCommand("fade out")).Shown());
+    }
+
     // Script nodes the traversal helpers do not recognize, so each category's dispatch can be
     // shown to throw on an unhandled type.
     private sealed record UnknownNode(SourceSpan Span) : ScriptNode(Span);
@@ -326,4 +402,6 @@ public sealed class ScriptNodeExtensionsTests
     private sealed record UnknownBlock(SourceSpan Span) : ScriptBlock(Span);
 
     private sealed record UnknownSpeaker(SourceSpan Span) : Speaker(Span);
+
+    private sealed record UnknownFragment(SourceSpan Span) : InlineFragment(Span);
 }

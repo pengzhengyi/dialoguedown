@@ -26,6 +26,17 @@ public sealed class InlineBuilderTests
     }
 
     [Fact]
+    public void Build_AnEntity_BecomesOneTextOverTheWholeEntity()
+    {
+        // Alice: a&#32;b, where the entity &#32; is five characters from offset 8.
+        var entity = Md.Span(8, 5);
+
+        var speech = Build([Md.Entity(" ", entity)]);
+
+        Assert.Equal(entity, AssertText(Assert.Single(speech), " ").Span);
+    }
+
+    [Fact]
     public void Build_Emphasis_BecomesStyledText_RecursingItsChildren()
     {
         var speech = Build([Md.Emphasis(MdEmphasisKind.Bold, Md.Text("very"))]);
@@ -100,7 +111,7 @@ public sealed class InlineBuilderTests
     [Fact]
     public void Build_LabelTagIsKept_ButJumpStaysText()
     {
-        // A label admits text and tags, but not jumps: '=>' stays literal there.
+        // A label admits text, styling, tags, and code spans, but not jumps: '=>' stays literal.
         var speech = Build([Md.Link("#x", Md.Text("go => #here"))]);
 
         var link = AssertLink(Assert.Single(speech), "#x");
@@ -200,7 +211,7 @@ public sealed class InlineBuilderTests
     [Fact]
     public void Build_AnchorsFragmentSpansAtTheInlineSource()
     {
-        var text = new DialogueDown.Markdown.TextInline("hi", SourceSpanFactory.Span(4, 2));
+        var text = Md.Text("hi", Md.Span(4, 2));
 
         var speech = Build([text]);
 
@@ -213,8 +224,7 @@ public sealed class InlineBuilderTests
         // Source "\* b": Markdig yields content "* b" with a raw span [2,6) that counts
         // the backslash, and a ContentSpan [3,6) that starts past it. The built text must
         // anchor at the content, not the raw span.
-        var text = new DialogueDown.Markdown.TextInline(
-            "* b", SourceSpanFactory.Span(2, 4), SourceSpanFactory.Span(3, 3));
+        var text = Md.TextEscaped("* b", Md.Span(2, 4));
 
         var speech = Build([text]);
 
@@ -226,9 +236,7 @@ public sealed class InlineBuilderTests
     {
         // Source "\#happy": the text is "#happy" with the escape recorded, so the tag is
         // read as plain text rather than metadata.
-        var text = new DialogueDown.Markdown.TextInline(
-            "#happy", SourceSpanFactory.Span(0, 7), SourceSpanFactory.Span(1, 6),
-            isFirstCharacterEscaped: true);
+        var text = Md.TextEscaped("#happy", Md.Span(0, 7));
 
         var speech = Build([text]);
 

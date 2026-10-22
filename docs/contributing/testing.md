@@ -55,8 +55,9 @@ are the reason this page exists.
 | `DialogueDown.ConfigurationLoader.Tests` | Reading `dialogue.toml`. |
 | `DialogueDown.Playbook.Tests` | The published playbook format, its schema, and the readable half of the corpus. |
 | `DialogueDown.Runtime.Tests` | The runner — stepping, positions, the protocol — and the harness that plays the corpus against it. |
+| `DialogueDown.Play.Tests` | The terminal player's presentation: speech as terminal markup, the choice menu, and the player's turns, against Spectre's test console. |
 | `DialogueDown.Conformance` | Not tests: the reader both halves of the corpus load their cases with. |
-| `DialogueDown.TestSupport` | Not tests: what more than one suite needs — the concrete types under a base, the shipped examples, temporary files and folders, the playbook's mothers (`PlaybookFactory`, `PlaybookNodeFactory`, `SpeechFactory`), a reader for a report's JSON (`ReportPayload`), and assertions that compare JSON as JSON (`JsonAssert`). |
+| `DialogueDown.TestSupport` | Not tests: what more than one suite needs — the concrete types under a base, the shipped examples, temporary files and folders, the playbook's mothers (`PlaybookFactory`, `PlaybookNodeFactory`, `SpeechFactory`), a reader for a report's JSON (`ReportPayload`), assertions that compare JSON as JSON (`JsonAssert`), and assertions that read what a command or player printed (`OutputAssert`). |
 | `DialogueDown.Conformance.Tests` | That reader, and the corpus's own integrity. |
 | `DialogueDown.Architecture.Tests` | The boundaries between all of the above. |
 | `src/DialogueDown.Visualization/web` | The report client: unit tests beside the source, browser tests under `e2e/` and `e2e-live/`. |
@@ -73,17 +74,39 @@ a question this one cannot.
 
 ### Property tests
 
-**One rule, a thousand generated inputs.**
+**One rule, many generated inputs.**
 
 An example-based test can only cover the cases someone thought to write. A
-property test states a rule that must hold for *every* script and then generates
-scripts to try to break it — that every node's span addresses text that exists,
-that a child's span sits inside its parent's, that compiling never throws.
+property test states a rule that must hold for *every* input and then generates
+inputs to try to break it — that every node's span addresses text that exists,
+that normalizing speech twice changes nothing, that a run only ever stands at a
+node the playbook has.
 
-Written with [CsCheck](https://github.com/AnthonyLloyd/CsCheck) in
-`tests/DialogueDown.Tests/compilation/CompilerPropertyTests.cs`. The
+They are written with [CsCheck](https://github.com/AnthonyLloyd/CsCheck), in the
+classes named `*PropertyTests`. Each run checks fresh samples, so every CI run
+looks a little further. A failure is always a real counterexample, never bad
+luck: the rule must hold for every sample, and one broke it. The
 [contribution guide](https://github.com/pengzhengyi/dialoguedown/blob/main/CONTRIBUTING.md)
-explains when to add one and how to keep the generator honest.
+says when to add one, how many samples a run takes, and what to do when one
+fails.
+
+**Every generator has a coverage test.** A property says nothing about a kind of
+input its generator never produces: a rule about labels on links passes without
+checking anything if no sampled label is on a link. So each generator has a
+coverage test, which claims that every kind its properties rely on turns up in
+some sample, as the `*GenCoverageTests` classes and `WalkTests` do.
+
+The two kinds fail for different reasons, so they sample differently:
+
+| | Property | Coverage test |
+| --- | --- | --- |
+| Claims | Something of every sample | That some sample has each kind |
+| Samples | Fresh on every run; more in CI than locally | The same fixed samples on every run, from `GenCoverage` |
+| A failure means | The code breaks the rule for the input CsCheck prints | The generator stopped producing a kind |
+
+A coverage test could fail just because its samples missed a rare kind, so it
+never takes fresh ones. A property only gets stronger with more samples, so it
+takes as many as the run asks for.
 
 ### Golden tests
 
@@ -145,7 +168,7 @@ Both read objects rather than rendered text, and both have caught real drift —
 the demo page went a whole stage out of date before the second one existed.
 
 Add a construct to the language and the first test fails until an example uses
-it. That is deliberate: an undemonstrated construct is a documentation hole, not
+it. That is deliberate: an undemonstrated construct is a documentation gap, not
 a compiler bug.
 
 ### Conformance tests
@@ -218,7 +241,7 @@ Start from what would go wrong, not from the list:
 | If you are… | Write |
 | --- | --- |
 | specifying a behavior | an example-based test |
-| stating a rule that holds for *all* inputs | a property test |
+| stating a rule that holds for *all* inputs | a property test, and a coverage test for any new generator |
 | changing a large structured output | let the golden diff show it |
 | adding a language construct | an example that uses it, plus the usual unit tests |
 | changing what the playbook carries | check the round-trip property still holds |
@@ -275,7 +298,19 @@ its remarks instead of inventing source.
 Prefer **real dialogue** to a hand-built model. Where a suite has a `Pipeline`
 and the stage under test can be reached by compiling a script, compile it and
 let the test show the source as a raw string literal. Build the model by hand
-only to test a stage in isolation, or to reach a shape no script produces.
+only to test a stage in isolation, or to reach a shape no script produces. In
+that last case, a comment beside it names the shape.
+
+The visualization's projection tests show the pattern. Each one compiles a few
+words of script and takes the node it describes from what the parser built:
+
+```csharp
+var heading = AssertCompilesSingle<Heading>("# The Market");
+```
+
+`AssertCompilesSingle` asserts that the source compiles without a diagnostic, so
+every fixture is a script a writer could ship, and returns the one node of that
+type.
 
 Any multi-line input or expected text is a raw string literal, so it reads as the
 writer would type it rather than as `"# Scene\n\nAlice: Hi."`. An input stays
@@ -289,10 +324,16 @@ The type under test, and a value a reader takes in at a glance such as
 `new SuccessionEdge(1)`, are built directly. Everything else comes from its type's
 mother, so a change to a constructor touches one file. A test that needs a
 variation says only what varies: with `with` where the record allows it, or with
-an argument to the mother where it does not.
+an argument to the mother where it does not. Where a node sits in the source is
+a variation like any other: a syntax node's mother builds it at a default span,
+and a test about the span sets it with `with` rather than through a span
+parameter on the mother. Among the records, a Markdown text inline is the
+exception: its content span is fixed from its span when it is built, so its
+mother takes both.
 
 ```csharp
 var options = CompilerOptions.Default with { Mode = CompilationMode.BestEffort };
+var reference = SpeakerIdReference("A") with { Span = new SourceSpan(7, 2) };
 var gated = PlaybookNodeFactory.Option("Open the door", condition: "Alice.HasKey", target: 2);
 ```
 
@@ -318,7 +359,7 @@ other ways out the node is given:
 
 ```csharp
 Line("Take a torch.", speaker: 1)
-Branch(Arm("Alice.HasMap", target: 16), Else(target: 18))
+Branch(Gated("Alice.HasMap", target: 16), Else(target: 18))
 Line("Hello.", id: 0, next: 1)
 ```
 
@@ -356,13 +397,31 @@ narrowed value so the test can assert more on it. Where this matters most:
 - **Exact values** beat fragments. A message, a table cell, or a rendered line is
   compared whole with `Assert.Equal`, so the test shows what the reader sees.
   A `Contains` check stays only when the text itself is the subject, such as a
-  page that must inline its scripts, or when .NET composes the message.
+  page that must inline its scripts, or when .NET composes the message. An
+  outcome that carries several reasons is compared with the list of them, not
+  their joined text, so a failure names the reason that differs.
+- **`Assert.True` is for a claim no other assertion states.** Where
+  `Assert.Equal`, `Assert.Empty`, `Assert.InRange`, or a helper can make the
+  check, use it, because its failure shows the values. A claim only a condition
+  can state, such as "some walk stopped part-way through a line", takes
+  `Assert.True` or `Assert.False` with a message that says in the domain's words
+  what went wrong, and shows what the reader needs to act: the offending entries,
+  the output that explains the failure, or how to fix it. A check that could use
+  `Assert.Equal`, `Assert.Empty`, or `Assert.Contains` keeps `Assert.True` only
+  when it would lose that: those take no message, and xUnit shortens long strings
+  and shows only the first few items of a collection. A message that says how to
+  fix the failure explains itself; any other reason gets a comment.
 - **No `!` to reach a value.** A value the test needs is checked with
   `Assert.IsType` or `Assert.NotNull`, which narrow it, or handed to a helper that
-  accepts it missing and fails naming what it expected. A value that is only
-  compared reads through `?.`, so a missing one fails the comparison. The one
-  exception is an NSubstitute `Arg.Is` matcher, whose expression tree cannot hold
-  `?.`.
+  accepts it missing and fails naming what it expected. For a reference type,
+  `Assert.NotNull` narrows the variable for the lines after it rather than
+  returning it, so it stands as a statement of its own; `Assert.IsType<T>`
+  returns the value where an expression needs one. A value that is only compared
+  reads through `?.`, so a missing one fails the comparison. The one exception is
+  an NSubstitute `Arg.Is` matcher, whose expression tree cannot hold `?.`.
+  The rule is about reaching a value, so it does not cover `null!` passed on
+  purpose to show a member rejects null, or a local set to `null!` so a callback
+  can refer to the object being built.
 
 Where a helper wraps a member, that member's own test calls it directly, so
 the member is tested without the helper in between.
@@ -384,15 +443,15 @@ such as `EveryCatalogCodeIsDocumented`.
 ## Coverage that grows with the feature
 
 A few tests here cover less than they eventually will, on purpose. The generator
-behind the runtime's walk property draws only the node kinds the runner can play;
+behind the runtime's walk property generates only the node kinds the runner can play;
 the playable half of the conformance corpus ships more cases than the runner plays.
 Both are correct, and both are unfinished by design — the runtime arrives
 one pass at a time, and a test that waited for all of it would test nothing until
 the end.
 
 The risk is not the gap. It is a gap that closes quietly: a later pass teaches the
-runner to play choices, the generator that should now draw them carries on drawing
-lines, and the property stays green while covering less than it claims. Nothing is
+runner to play choices, the generator that should now generate them carries on
+generating lines, and the property stays green while covering less than it claims. Nothing is
 red, so nothing asks to be revisited.
 
 So a test in this shape **names what it covers rather than counting it**, and
@@ -403,13 +462,13 @@ list should have grown.
 | Test | Covers | Widens when | Tells you when to widen |
 | --- | --- | --- | --- |
 | `PlayableConformanceTests` | The playable cases the runner can play, named one by one | The runner learns a construct that lets a whole case play | Yes — a case that starts passing fails the test until the list admits it |
-| `PlaybookGen` | Lines, ends, jumps, effects, and lines that jump | Each runtime pass teaches the runner a node or edge kind | Yes — teaching the runner a kind the generator skips fails a test that names the kind |
+| `PlaybookGen` | Every node and edge kind the runner plays, and the guards, queries, and key weights it asks the world about | The runner plays a new node or edge kind | Yes — a node kind the runner plays but the generator leaves out fails a test that names the kind |
 
 `PlaybookGen` is held to the format the way `ExampleConstructCoverageTests` is
 held to the compiler: both enumerate what exists by reflection, then fail naming
 what is missing. The generator's check compares the kinds a sample of it actually
 produced against the kinds the playbook format defines, so a list of what it means
-to draw cannot drift from what it draws.
+to generate cannot drift from what it generates.
 
 A kind the generator skips is listed with the reason it is skipped, and for a node
 kind that reason is checked rather than believed: the test asserts the runner still

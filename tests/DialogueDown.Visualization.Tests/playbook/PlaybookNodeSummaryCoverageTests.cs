@@ -19,7 +19,7 @@ public sealed class PlaybookNodeSummaryCoverageTests
         (Line("Take a torch."), NodeKinds.Line),
         (Choice(Option("Go left")), NodeKinds.Choice),
         (RandomChoice(Chance(100)), NodeKinds.RandomChoice),
-        (Branch(Arm("Hero.IsBrave")), NodeKinds.Branch),
+        (Branch(Gated("Hero.IsBrave")), NodeKinds.Branch),
         (Control(DefaultCommand("fade out")), NodeKinds.Control),
         (End(), NodeKinds.End),
     ];
@@ -64,7 +64,7 @@ public sealed class PlaybookNodeSummaryCoverageTests
             Line(string.Join(" ", Enumerable.Repeat("word", 200))), Speakers("Alice"));
 
         Assert.EndsWith("word…", summary, StringComparison.Ordinal);
-        Assert.True(summary.Length <= 201, $"The summary ran to {summary.Length} characters.");
+        Assert.InRange(summary.Length, 0, 201);
         Assert.StartsWith("Alice: word word", summary, StringComparison.Ordinal);
     }
 
@@ -78,6 +78,6 @@ public sealed class PlaybookNodeSummaryCoverageTests
             Speakers());
 
         Assert.EndsWith("…", summary, StringComparison.Ordinal);
-        Assert.True(summary.Length <= 201, $"The summary ran to {summary.Length} characters.");
+        Assert.InRange(summary.Length, 0, 201);
     }
 }

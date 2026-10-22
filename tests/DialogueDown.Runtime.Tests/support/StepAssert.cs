@@ -39,7 +39,7 @@ internal static class StepAssert
     public static void AssertEvents(IEnumerable<Event> events, params string[] expected) =>
         Assert.Equal(expected, events.Select(WrittenOut));
 
-    /// <summary>Asserts a step asked the host to carry things out, in order, and nothing else.</summary>
+    /// <summary>Asserts a step asked the host to perform these actions, in order, and nothing else.</summary>
     /// <param name="result">What the step produced.</param>
     /// <param name="actions">What should have been asked for, in the order written.</param>
     public static void AssertPerformed(StepResult result, params string[] actions)
@@ -58,16 +58,16 @@ internal static class StepAssert
         Assert.IsType<AtEnd>(result.State.Situation);
     }
 
-    /// <summary>Asserts a step refused, for a reason, saying something in particular.</summary>
+    /// <summary>Asserts a step refused, for a reason, in exactly these words.</summary>
     /// <param name="result">What the step produced.</param>
     /// <param name="reason">Why it should have refused.</param>
-    /// <param name="explanation">A phrase the refusal should name.</param>
+    /// <param name="explanation">The whole explanation the refusal should give.</param>
     public static void AssertRefused(StepResult result, RefusalReason reason, string explanation)
     {
         var refused = Assert.IsType<Refused>(Assert.Single(result.Events));
 
         Assert.Equal(reason, refused.Reason);
-        Assert.Contains(explanation, refused.Explanation, StringComparison.Ordinal);
+        Assert.Equal(explanation, refused.Explanation);
     }
 
     /// <summary>Asserts a step left the run standing at a node.</summary>
@@ -103,14 +103,52 @@ internal static class StepAssert
     /// <summary>Asserts a step left the run waiting for the player to choose at a menu.</summary>
     /// <param name="result">What the step produced.</param>
     /// <param name="node">The menu it should be waiting at.</param>
-    public static void AssertAwaitingChoice(StepResult result, int node) =>
-        Assert.Equal(new AwaitingChoice(node), result.State.Situation);
+    /// <returns>The wait, so a test can check which options it keeps as ones the player can take.</returns>
+    public static AwaitingChoice AssertAwaitingChoice(StepResult result, int node)
+    {
+        var waiting = Assert.IsType<AwaitingChoice>(result.State.Situation);
+
+        Assert.Equal(node, waiting.Node);
+
+        return waiting;
+    }
+
+    /// <summary>Asserts a step left the run at a random choice, waiting for the host to draw.</summary>
+    /// <param name="result">What the step produced.</param>
+    /// <param name="node">Where it should be waiting.</param>
+    /// <returns>The wait, so a test can check the shares it kept.</returns>
+    public static AwaitingDraw AssertAwaitingDraw(StepResult result, int node)
+    {
+        var waiting = Assert.IsType<AwaitingDraw>(result.State.Situation);
+
+        Assert.Equal(node, waiting.Node);
+
+        return waiting;
+    }
+
+    /// <summary>
+    /// Asserts a step asked the host for a draw, and waits at a random choice for it, keeping the
+    /// shares the host was shown.
+    /// </summary>
+    /// <param name="result">What the step produced.</param>
+    /// <param name="node">The random choice it should be waiting at.</param>
+    /// <param name="shares">Every random option's share the host should have been shown, in the order written.</param>
+    public static void AssertAskedForADraw(StepResult result, int node, params double[] shares)
+    {
+        var draw = Assert.IsType<Draw>(Assert.Single(result.Events));
+
+        Assert.Equal(shares, draw.Shares);
+        Assert.Equal(shares, AssertAwaitingDraw(result, node).Shares);
+    }
 
     /// <summary>Asserts a step asked the world about keys, and waits at a node for the answers.</summary>
     /// <param name="result">What the step produced.</param>
     /// <param name="node">Where it should be waiting.</param>
     /// <param name="moment">Which reading of the world it should be waiting on.</param>
-    /// <param name="keys">What it should have asked about, in the order written.</param>
+    /// <param name="keys">
+    /// What it should have asked about, in the order the request names them: truths, then words,
+    /// then numbers.
+    /// </param>
     public static void AssertAsked(StepResult result, int node, Moment moment, params string[] keys)
     {
         var resolve = Assert.IsType<Resolve>(Assert.Single(result.Events));
@@ -134,8 +172,8 @@ internal static class StepAssert
         Assert.Equal(keys, waiting.Keys);
     }
 
-    // Every kind is named, so an event kind the protocol gains fails here until it is given a written
-    // form, rather than passing as its bare type name.
+    // A kind with no written form here, such as a draw, fails rather than passing as its bare type
+    // name; AssertAskedForADraw checks a draw.
     private static string WrittenOut(Event happened) =>
         happened switch
         {

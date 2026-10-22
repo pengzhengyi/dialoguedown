@@ -21,8 +21,35 @@ internal static class MarkdownAstFactory
     public static SourceSpan Span(int start = 0, int length = 1) =>
         SourceSpanFactory.Span(start, length);
 
-    public static TextInline Text(string? text = null) =>
-        new(text ?? Faker.Lorem.Sentence(), Span());
+    // Takes its span, unlike the other inlines: a text inline's content span follows the span it
+    // is built with, and a with expression could not move the two together.
+    public static TextInline Text(
+        string? text = null,
+        SourceSpan? span = null,
+        SourceSpan? contentSpan = null,
+        bool isFirstCharacterEscaped = false) =>
+        new(
+            text ?? Faker.Lorem.Sentence(),
+            span ?? Span(),
+            contentSpan,
+            isFirstCharacterEscaped);
+
+    /// <summary>
+    /// A text inline whose first character the source escaped (<c>\:</c>): the raw
+    /// <paramref name="span"/> counts the stripped backslash, so the content starts one past it
+    /// and runs one shorter. This is the single place that assumes an escape strips exactly one
+    /// leading backslash, so the raw span runs one longer than the text.
+    /// </summary>
+    public static TextInline TextEscaped(string text, SourceSpan span) =>
+        new(text, span, new SourceSpan(span.Start + 1, span.Length - 1),
+            isFirstCharacterEscaped: true);
+
+    /// <summary>
+    /// A text inline decoded from an entity, such as <c>&amp;#32;</c> for a space: the
+    /// <paramref name="span"/> covers the whole entity, which runs longer than the text it names.
+    /// </summary>
+    public static TextInline Entity(string text, SourceSpan span) =>
+        new(text, span, isEntity: true);
 
     public static LinkInline Link(string? target = null, params MarkdownInline[] label) =>
         new(target ?? $"#{Faker.Lorem.Slug()}", label.Length == 0 ? [Text()] : label, Span());
@@ -53,7 +80,7 @@ internal static class MarkdownAstFactory
         new(inlines.Length == 0 ? [Text()] : inlines, Span());
 
     public static Paragraph TextParagraph(params string[] texts) =>
-        Paragraph(texts.Select(Text).ToArray());
+        Paragraph(texts.Select(text => Text(text)).ToArray());
 
     public static ListItem ListItem(params MarkdownBlock[] blocks) =>
         new(blocks.Length == 0 ? [Paragraph()] : blocks, Span());

@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Text.Json.Nodes;
 using DialogueDown.Playbook.Nodes;
 using DialogueDown.Playbook.Speakers;
 using DialogueDown.Playbook.Tests.Support;
@@ -82,15 +83,14 @@ public sealed class PlaybookDocumentTests
     public void Write_TablesInAnyOrder_AlwaysWritesThemSorted()
     {
         // Entries and anchors are lookup tables, so their order carries no meaning — but a golden
-        // file needs one. Sorting makes a playbook byte-identical however the writer built it.
+        // file needs one. Sorting makes a playbook byte-identical however the compiler built it.
         var document = PlaybookFactory.Document(anchors: [("the-inn", 1), ("a-market", 2)]);
 
         var json = PlaybookJsonAssert.Serialize(document);
 
-        Assert.True(
-            json.IndexOf("a-market", StringComparison.Ordinal)
-                < json.IndexOf("the-inn", StringComparison.Ordinal),
-            "anchors should be written in sorted order");
+        Assert.Equal(
+            ["a-market", "the-inn"],
+            Assert.IsType<JsonObject>(JsonNode.Parse(json)?["anchors"]).Select(anchor => anchor.Key));
     }
 
     [Fact]
@@ -107,7 +107,8 @@ public sealed class PlaybookDocumentTests
         void NegativeAnchor() => _ = PlaybookFactory.Document(anchors: [("the-inn", -1)]);
 
         var error = Assert.Throws<ArgumentOutOfRangeException>(NegativeAnchor);
-        Assert.Contains("the-inn", error.Message, StringComparison.Ordinal);
+        Assert.Equal("anchors[\"the-inn\"]", error.ParamName);
+        Assert.Equal(-1, error.ActualValue);
     }
 
     [Fact]
