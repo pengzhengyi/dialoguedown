@@ -21,9 +21,10 @@ public sealed class StyledJumpFixTests
     [InlineData("Alice: **`\"Met\"?` => [Go](#m)**", "Alice: `\"Met\"?` => [**Go**](#m)")]
     public void Create_StylingAroundAJump_MovesIntoTheLabel(string source, string fixedSource)
     {
-        var (styleLayers, jump) = LayersAround<Jump>(source);
+        var styling = StylingIn(source);
+        var jump = Assert.Single(styling.DescendantsAndSelf().OfType<Jump>());
 
-        var fix = StyledJumpFix.Create(styleLayers, jump.Span, jump.LabelSpan!.Value);
+        var fix = StyledJumpFix.Create(StylesOf(styling), styling.Span, jump.Span, jump.LabelSpan!.Value);
 
         AssertFixesTo(source, fix, fixedSource);
     }
@@ -33,9 +34,10 @@ public sealed class StyledJumpFixTests
     [InlineData("Alice: => ***[Go](#m)***", "Alice: => [***Go***](#m)")]
     public void Create_StylingAroundALink_MovesIntoTheLabel(string source, string fixedSource)
     {
-        var (styleLayers, link) = LayersAround<Link>(source);
+        var styling = StylingIn(source);
+        var link = Assert.Single(styling.DescendantsAndSelf().OfType<Link>());
 
-        var fix = StyledJumpFix.Create(styleLayers, link.Span, link.LabelSpan!.Value);
+        var fix = StyledJumpFix.Create(StylesOf(styling), styling.Span, link.Span, link.LabelSpan!.Value);
 
         AssertFixesTo(source, fix, fixedSource);
     }
@@ -44,9 +46,10 @@ public sealed class StyledJumpFixTests
     public void Create_EmptyLabel_OnlyRemovesTheStyling()
     {
         const string Source = "Alice: **=> [](#m)**";
-        var (styleLayers, jump) = LayersAround<Jump>(Source);
+        var styling = StylingIn(Source);
+        var jump = Assert.Single(styling.DescendantsAndSelf().OfType<Jump>());
 
-        var fix = StyledJumpFix.Create(styleLayers, jump.Span, jump.LabelSpan!.Value);
+        var fix = StyledJumpFix.Create(StylesOf(styling), styling.Span, jump.Span, jump.LabelSpan!.Value);
 
         AssertFixesTo(Source, fix, "Alice: => [](#m)");
     }
@@ -55,9 +58,10 @@ public sealed class StyledJumpFixTests
     public void Create_HasAWriterFacingTitle()
     {
         const string Source = "Alice: **=> [Go](#m)**";
-        var (styleLayers, jump) = LayersAround<Jump>(Source);
+        var styling = StylingIn(Source);
+        var jump = Assert.Single(styling.DescendantsAndSelf().OfType<Jump>());
 
-        var fix = StyledJumpFix.Create(styleLayers, jump.Span, jump.LabelSpan!.Value);
+        var fix = StyledJumpFix.Create(StylesOf(styling), styling.Span, jump.Span, jump.LabelSpan!.Value);
 
         Assert.Equal("Move the styling into the label", fix.Title);
     }
@@ -65,40 +69,45 @@ public sealed class StyledJumpFixTests
     [Fact]
     public void Create_NoStyling_Throws() =>
         Assert.Throws<ArgumentException>(
-            () => StyledJumpFix.Create([], SourceSpanFactory.Span(), SourceSpanFactory.Span()));
+            "styles",
+            () => StyledJumpFix.Create(
+                [], SourceSpanFactory.Span(), SourceSpanFactory.Span(), SourceSpanFactory.Span()));
 
-    /// <summary>
-    /// The style layers around the jump or link in <paramref name="source"/>'s one line, outermost
-    /// first, and what they wrap: for <c>Alice: ***=&gt; [Go](#m)***</c>, the italic and bold
-    /// layers and the jump.
-    /// </summary>
-    private static (IReadOnlyList<StyledText> StyleLayers, TTarget Target) LayersAround<TTarget>(string source)
-        where TTarget : InlineFragment
+    [Fact]
+    public void Create_StylingAndJumpSwapped_Throws()
     {
-        var line = AssertSingleLine(Pipeline.UntilDesugared(source).Body);
-        var outermost = Assert.Single(line.Speech.OfType<StyledText>());
-        IReadOnlyList<StyledText> styleLayers = [.. LayersFrom(outermost)];
-        return (styleLayers, Assert.IsType<TTarget>(OnlyContent(styleLayers[^1])));
+        const string Source = "Alice: **=> [Go](#m)**";
+        var styling = StylingIn(Source);
+        var jump = Assert.Single(styling.DescendantsAndSelf().OfType<Jump>());
+
+        Assert.Throws<ArgumentException>(
+            "styled",
+            () => StyledJumpFix.Create(StylesOf(styling), jump.Span, styling.Span, jump.LabelSpan!.Value));
+    }
+
+    [Fact]
+    public void Create_JumpAndLabelSwapped_Throws()
+    {
+        const string Source = "Alice: **=> [Go](#m)**";
+        var styling = StylingIn(Source);
+        var jump = Assert.Single(styling.DescendantsAndSelf().OfType<Jump>());
+
+        Assert.Throws<ArgumentException>(
+            "labelSpan",
+            () => StyledJumpFix.Create(StylesOf(styling), styling.Span, jump.LabelSpan!.Value, jump.Span));
     }
 
     /// <summary>
-    /// Each layer from <paramref name="outermost"/> in, until a layer's only content is not
-    /// another layer:
-    /// <code>
-    /// **=&gt; [Go](#m)**         bold
-    /// ***=&gt; [Go](#m)***       italic, bold
-    /// ~~**=&gt; [Go](#m)**~~     strikethrough, bold
-    /// </code>
-    /// A layer that holds anything else that is not blank fails the test.
+    /// The emphasis in <paramref name="source"/>'s one line, delimiters included: for
+    /// <c>Alice: =&gt; **[Go](#m)**</c>, the bold <c>**[Go](#m)**</c>.
     /// </summary>
-    private static IEnumerable<StyledText> LayersFrom(StyledText outermost)
-    {
-        for (InlineFragment fragment = outermost; fragment is StyledText layer; fragment = OnlyContent(layer))
-        {
-            yield return layer;
-        }
-    }
+    private static StyledText StylingIn(string source) =>
+        Assert.Single(AssertSingleLine(Pipeline.UntilDesugared(source).Body).Speech.OfType<StyledText>());
 
-    private static InlineFragment OnlyContent(StyledText layer) =>
-        Assert.Single(layer.Children, child => child.NonBlank());
+    /// <summary>
+    /// The style of each layer in <paramref name="styling"/>, outermost first: italic then bold
+    /// for <c>***=&gt; [Go](#m)***</c>.
+    /// </summary>
+    private static IReadOnlyList<SpeechStyle> StylesOf(StyledText styling) =>
+        [.. styling.DescendantsAndSelf().OfType<StyledText>().Select(layer => layer.Style)];
 }
