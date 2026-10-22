@@ -20,8 +20,16 @@ internal static class SourceText
     /// original offsets, as a fix is applied to a script: <c>**=&gt; [Go](#m)**</c> with the
     /// styled-jump fix becomes <c>=&gt; [**Go**](#m)</c>.
     /// </summary>
-    public static string WithFix(string source, DiagnosticFix fix) =>
-        fix.Edits
+    public static string WithFix(string source, DiagnosticFix fix) => WithFixes(source, [fix]);
+
+    /// <summary>
+    /// <paramref name="source"/> with every edit of every fix in <paramref name="fixes"/> applied
+    /// together against the original offsets, as the fixes of several diagnostics are applied to
+    /// one script. The fixes must not overlap.
+    /// </summary>
+    public static string WithFixes(string source, IEnumerable<DiagnosticFix> fixes) =>
+        fixes
+            .SelectMany(fix => fix.Edits)
             .OrderByDescending(edit => edit.Span.Start)
             .ThenByDescending(edit => edit.Span.End)
             .Aggregate(source, (text, edit) =>
