@@ -38,7 +38,7 @@
 | **Jump** | `=> [label](#target)`, with an optional leading condition. Desugar folds the arrow, the condition, and the link into one `Jump`, which the graph turns into an edge. |
 | **Label** | The words in a jump's brackets. A choice option that is a jump shows its label in the menu. |
 | **Styled jump** | Styling written around a jump instead of inside its label, in either of two shapes: emphasis around the whole jump (`**=> [x](#y)**`), or emphasis around its link after the arrow (`=> **[x](#y)**`). |
-| **Styling chain** | The emphasis layers around a styled jump, from the innermost out. The chain is **sole** when every layer holds nothing else that is not blank: `***=> [x](#y)***` is sole, `**Go: => [x](#y)**` is not. |
+| **Style layers** | The emphasis layers around a styled jump, outermost first. They are **sole** when every layer holds nothing else that is not blank: `***=> [x](#y)***` is sole, `**Go: => [x](#y)**` is not. |
 
 ## Writer-facing behavior
 
@@ -106,8 +106,8 @@ Each shape is reported where it is still recognizable:
   `CommandInLabelRule` and `OrphanConditionRule`. It walks every `Jump` in the
   desugared tree and reports one with a `StyledText` among its ancestors.
 - **Emphasis around the link:** `JumpAssembler`, at the point where it would report the
-  arrow as dangling. When the arrow is followed by emphasis whose styling chain is sole
-  and ends at a `Link`, it reports `DLG1115` instead of `DLG1113`.
+  arrow as dangling. When the arrow is followed by emphasis whose style layers are sole
+  and end at a `Link`, it reports `DLG1115` instead of `DLG1113`.
 
 ```mermaid
 flowchart LR
@@ -163,13 +163,13 @@ where moving the styling into the label changes nothing else:
 
 | Condition | Why it is required |
 | --- | --- |
-| The styling chain is sole | Otherwise the emphasis would have to be split around the jump, which guesses at what the writer wanted |
-| The label does not already carry a style the chain would add | `*=> [*Go*](#m)*` would become `[**Go**]`, which is bold, not italic |
+| The style layers are sole | Otherwise the emphasis would have to be split around the jump, which guesses at what the writer wanted |
+| The label does not already carry a style the layers would add | `*=> [*Go*](#m)*` would become `[**Go**]`, which is bold, not italic |
 | A conditional jump is not the start of a choice option | Outside the emphasis, a leading condition guards the whole option instead of only the jump, which changes what the menu offers |
 
-The fix is four edits: delete the chain's opening delimiters, from the outermost
+The fix is four edits: delete the layers' opening delimiters, from the outermost
 layer's start to the jump's start, and its closing delimiters, from the jump's end to
-the outermost layer's end; then insert the chain's delimiters, outermost first, once
+the outermost layer's end; then insert the layers' delimiters, outermost first, once
 at the start of the label's content and once at its end. One insertion per side keeps
 the result independent of the order edits are applied in. Insertions go inside any
 whitespace at the label's edges, since `[** Go **]` is not emphasis.
@@ -224,7 +224,7 @@ path, and its message says so.
 
 | Case | Behavior |
 | --- | --- |
-| Two layers, sole chain | One diagnostic for the jump; the fix moves both layers |
+| Two sole layers | One diagnostic for the jump; the fix moves both layers |
 | Inner layer sole, outer layer holding words, `**_=> [x](#y)_ and more**` | Reported, no fix: moving the inner layer would leave the jump styled |
 | Two styled jumps in one line | One diagnostic each. Once both are fixed, the second is unreachable and `DLG1003` reports it |
 | A top-level condition before a styled jump, ``Alice: `"Met"?` **=> [Go](#m)**`` | `DLG1106` as well, since the condition guards nothing it can see. After the fix the condition folds into the jump and both errors clear |

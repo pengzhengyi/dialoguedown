@@ -21,25 +21,25 @@ internal static class StyledJumpFix
     public const string FixTitle = "Move the styling into the label";
 
     /// <summary>
-    /// The fix that deletes the delimiters of <paramref name="chain"/> around
+    /// The fix that deletes the delimiters of <paramref name="styleLayers"/> around
     /// <paramref name="styled"/> and writes them around the label's text instead. An empty label
     /// has nothing to style, so for it the fix only deletes them.
     /// </summary>
-    /// <param name="chain">The emphasis layers around the styled part, outermost first.</param>
+    /// <param name="styleLayers">The style layers around the styled part, outermost first.</param>
     /// <param name="styled">What the layers wrap: the jump, or its link.</param>
     /// <param name="labelSpan">Where the label's text sits between the brackets.</param>
     public static DiagnosticFix Create(
-        IReadOnlyList<StyledText> chain, SourceSpan styled, SourceSpan labelSpan)
+        IReadOnlyList<StyledText> styleLayers, SourceSpan styled, SourceSpan labelSpan)
     {
-        ArgumentNullException.ThrowIfNull(chain);
-        if (chain.Count == 0)
+        ArgumentNullException.ThrowIfNull(styleLayers);
+        if (styleLayers.Count == 0)
         {
-            throw new ArgumentException("A styled jump has at least one layer of styling.", nameof(chain));
+            throw new ArgumentException("A styled jump has at least one layer of styling.", nameof(styleLayers));
         }
 
-        var outermost = chain[0].Span;
-        var opening = string.Concat(chain.Select(layer => layer.Style.Delimiter()));
-        var closing = string.Concat(chain.Reverse().Select(layer => layer.Style.Delimiter()));
+        var outermost = styleLayers[0].Span;
+        var opening = string.Concat(styleLayers.Select(layer => layer.Style.Delimiter()));
+        var closing = string.Concat(styleLayers.Reverse().Select(layer => layer.Style.Delimiter()));
         var deleteOpening = new DiagnosticEdit(
             new SourceSpan(outermost.Start, styled.Start - outermost.Start), string.Empty);
         var deleteClosing = new DiagnosticEdit(

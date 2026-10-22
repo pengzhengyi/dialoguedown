@@ -21,9 +21,9 @@ public sealed class StyledJumpFixTests
     [InlineData("Alice: **`\"Met\"?` => [Go](#m)**", "Alice: `\"Met\"?` => [**Go**](#m)")]
     public void Create_StylingAroundAJump_MovesIntoTheLabel(string source, string fixedSource)
     {
-        var (chain, jump) = StyledIn<Jump>(source);
+        var (styleLayers, jump) = StyledIn<Jump>(source);
 
-        var fix = StyledJumpFix.Create(chain, jump.Span, jump.LabelSpan!.Value);
+        var fix = StyledJumpFix.Create(styleLayers, jump.Span, jump.LabelSpan!.Value);
 
         AssertFixesTo(source, fix, fixedSource);
     }
@@ -33,9 +33,9 @@ public sealed class StyledJumpFixTests
     [InlineData("Alice: => ***[Go](#m)***", "Alice: => [***Go***](#m)")]
     public void Create_StylingAroundALink_MovesIntoTheLabel(string source, string fixedSource)
     {
-        var (chain, link) = StyledIn<Link>(source);
+        var (styleLayers, link) = StyledIn<Link>(source);
 
-        var fix = StyledJumpFix.Create(chain, link.Span, link.LabelSpan!.Value);
+        var fix = StyledJumpFix.Create(styleLayers, link.Span, link.LabelSpan!.Value);
 
         AssertFixesTo(source, fix, fixedSource);
     }
@@ -44,9 +44,9 @@ public sealed class StyledJumpFixTests
     public void Create_EmptyLabel_OnlyRemovesTheStyling()
     {
         const string Source = "Alice: **=> [](#m)**";
-        var (chain, jump) = StyledIn<Jump>(Source);
+        var (styleLayers, jump) = StyledIn<Jump>(Source);
 
-        var fix = StyledJumpFix.Create(chain, jump.Span, jump.LabelSpan!.Value);
+        var fix = StyledJumpFix.Create(styleLayers, jump.Span, jump.LabelSpan!.Value);
 
         AssertFixesTo(Source, fix, "Alice: => [](#m)");
     }
@@ -55,9 +55,9 @@ public sealed class StyledJumpFixTests
     public void Create_HasAWriterFacingTitle()
     {
         const string Source = "Alice: **=> [Go](#m)**";
-        var (chain, jump) = StyledIn<Jump>(Source);
+        var (styleLayers, jump) = StyledIn<Jump>(Source);
 
-        var fix = StyledJumpFix.Create(chain, jump.Span, jump.LabelSpan!.Value);
+        var fix = StyledJumpFix.Create(styleLayers, jump.Span, jump.LabelSpan!.Value);
 
         Assert.Equal("Move the styling into the label", fix.Title);
     }
@@ -72,18 +72,18 @@ public sealed class StyledJumpFixTests
     /// outermost first, and the jump or link they wrap: for <c>Alice: ***=&gt; [Go](#m)***</c>, the
     /// italic and bold layers and the jump.
     /// </summary>
-    private static (IReadOnlyList<StyledText> Chain, TStyled Styled) StyledIn<TStyled>(string source)
+    private static (IReadOnlyList<StyledText> StyleLayers, TStyled Styled) StyledIn<TStyled>(string source)
         where TStyled : InlineFragment
     {
         var line = AssertSingleLine(Pipeline.UntilDesugared(source).Body);
-        var chain = new List<StyledText>();
+        var styleLayers = new List<StyledText>();
         var fragment = line.Speech.First(fragment => fragment is StyledText);
         while (fragment is StyledText layer)
         {
-            chain.Add(layer);
+            styleLayers.Add(layer);
             fragment = Assert.Single(layer.Children, child => child.NonBlank());
         }
 
-        return (chain, Assert.IsType<TStyled>(fragment));
+        return (styleLayers, Assert.IsType<TStyled>(fragment));
     }
 }
