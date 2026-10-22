@@ -3,7 +3,6 @@ using DialogueDown.Tests.Support;
 using static DialogueDown.Tests.Support.DesugarerFactory;
 using static DialogueDown.Tests.Support.DialogueAstAssert;
 using static DialogueDown.Tests.Support.DialogueAstFactory;
-using static DialogueDown.Tests.Support.SpanAssert;
 
 namespace DialogueDown.Tests.Script.Desugar;
 
@@ -92,7 +91,7 @@ public sealed class ScriptDesugarerTests
         var document = Desugar(Source);
 
         var jump = AssertJump(Assert.Single(AssertSingleLine(document.Body).Speech), "#play");
-        Assert.Equal("Play", SourceAt(Source, Assert.NotNull(jump.LabelSpan)));
+        Assert.Equal("Play", SourceText.At(Source, Assert.NotNull(jump.LabelSpan)));
     }
 
     private DesugaredScriptDocument Desugar(string source)

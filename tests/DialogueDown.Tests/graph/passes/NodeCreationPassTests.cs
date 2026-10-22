@@ -5,7 +5,6 @@ using DialogueDown.Script.Ast;
 using DialogueDown.Tests.Support;
 using static DialogueDown.Tests.Support.DialogueAstAssert;
 using static DialogueDown.Tests.Support.GraphAssert;
-using static DialogueDown.Tests.Support.SpanAssert;
 
 namespace DialogueDown.Tests.Graph.Passes;
 
@@ -152,9 +151,9 @@ public sealed class NodeCreationPassTests
 
         Assert.Collection(
             graph.Nodes,
-            node => Assert.Equal("Alice: hello", SourceAt(source, node.Span)),
-            node => Assert.Equal("Bob: goodbye", SourceAt(source, node.Span)),
-            node => Assert.Equal(string.Empty, SourceAt(source, node.Span)));
+            node => Assert.Equal("Alice: hello", SourceText.At(source, node.Span)),
+            node => Assert.Equal("Bob: goodbye", SourceText.At(source, node.Span)),
+            node => Assert.Equal(string.Empty, SourceText.At(source, node.Span)));
     }
 
     [Fact]

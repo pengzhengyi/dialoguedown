@@ -1,5 +1,5 @@
 using DialogueDown.Common;
-using static DialogueDown.Tests.Support.SpanAssert;
+using DialogueDown.Tests.Support;
 
 namespace DialogueDown.Tests.Common;
 
@@ -162,7 +162,7 @@ public sealed class SourceSpanTests
 
         var trimmed = span.TrimWhitespace(source);
 
-        Assert.Equal(expected, SourceAt(source, trimmed));
+        Assert.Equal(expected, SourceText.At(source, trimmed));
     }
 
     [Fact]

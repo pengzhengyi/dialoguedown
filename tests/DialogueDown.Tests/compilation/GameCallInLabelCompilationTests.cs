@@ -4,14 +4,13 @@ using DialogueDown.Playbook.Nodes;
 using DialogueDown.Tests.Support;
 using static DialogueDown.Tests.Support.CompilationAssert;
 using static DialogueDown.Tests.Support.DiagnosticsAssert;
-using static DialogueDown.Tests.Support.SpanAssert;
 using static DialogueDown.Tests.Support.SpeechAssert;
 
 namespace DialogueDown.Tests.Compilation;
 
 /// <summary>
 /// A game call written in a label reaches a real compile: a query is carried into the playbook
-/// wherever the label lands, and a command or a condition fails the compile at its code span.
+/// wherever the label is written, and a command or a condition fails the compile at its code span.
 /// </summary>
 public sealed class GameCallInLabelCompilationTests
 {
@@ -78,7 +77,7 @@ public sealed class GameCallInLabelCompilationTests
         var failure = AssertFailure(Pipeline.Compile(Script));
 
         var diagnostic = AssertReported(failure.Diagnostics, DiagnosticCatalog.CommandInLabel);
-        Assert.Equal("`SlamDoor()`", SourceAt(Script, diagnostic.Span));
+        Assert.Equal("`SlamDoor()`", SourceText.At(Script, diagnostic.Span));
     }
 
     [Fact]
@@ -97,7 +96,7 @@ public sealed class GameCallInLabelCompilationTests
         var failure = AssertFailure(Pipeline.Compile(Script));
 
         var diagnostic = AssertReported(failure.Diagnostics, DiagnosticCatalog.OrphanCondition);
-        Assert.Equal("`\"Met\"?`", SourceAt(Script, diagnostic.Span));
+        Assert.Equal("`\"Met\"?`", SourceText.At(Script, diagnostic.Span));
     }
 
     [Fact]

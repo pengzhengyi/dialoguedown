@@ -2,7 +2,6 @@ using DialogueDown.Common;
 using DialogueDown.Markdown;
 using DialogueDown.Tests.Support;
 using static DialogueDown.Tests.Support.MarkdownAstAssert;
-using static DialogueDown.Tests.Support.SpanAssert;
 
 namespace DialogueDown.Tests.Markdown;
 
@@ -83,7 +82,7 @@ public sealed class MarkdigMarkdownParserLinkTests : MarkdigMarkdownParserTestBa
     {
         var link = ParseSingleInline<LinkInline>(source);
 
-        Assert.Equal(label, SourceAt(source, Assert.NotNull(link.LabelSpan)));
+        Assert.Equal(label, SourceText.At(source, Assert.NotNull(link.LabelSpan)));
     }
 
     [Fact]

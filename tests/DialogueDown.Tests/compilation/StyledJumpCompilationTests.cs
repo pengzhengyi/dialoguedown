@@ -2,7 +2,6 @@ using DialogueDown.Diagnostics;
 using DialogueDown.Tests.Support;
 using static DialogueDown.Tests.Support.CompilationAssert;
 using static DialogueDown.Tests.Support.DiagnosticsAssert;
-using static DialogueDown.Tests.Support.SpanAssert;
 
 namespace DialogueDown.Tests.Compilation;
 
@@ -30,7 +29,7 @@ public sealed class StyledJumpCompilationTests
         var failure = AssertFailure(Pipeline.Compile(Script));
 
         var diagnostic = AssertReported(failure.Diagnostics, DiagnosticCatalog.StyledJump);
-        Assert.Equal("=> [Go to the market](#market)", SourceAt(Script, diagnostic.Span));
+        Assert.Equal("=> [Go to the market](#market)", SourceText.At(Script, diagnostic.Span));
     }
 
     [Fact]
@@ -51,7 +50,7 @@ public sealed class StyledJumpCompilationTests
         var failure = AssertFailure(Pipeline.Compile(Script));
 
         var diagnostic = AssertReported(failure.Diagnostics, DiagnosticCatalog.StyledJump);
-        Assert.Equal("=> **[Go to the market](#market)**", SourceAt(Script, diagnostic.Span));
+        Assert.Equal("=> **[Go to the market](#market)**", SourceText.At(Script, diagnostic.Span));
         AssertNotReported(failure.Diagnostics, DiagnosticCatalog.DanglingJumpArrow);
     }
 }
