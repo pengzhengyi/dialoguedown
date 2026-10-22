@@ -1,6 +1,7 @@
 using DialogueDown.Script.Ast;
 using DialogueDown.Script.Desugar;
 using DialogueDown.Tests.Support;
+using static DialogueDown.Tests.Support.DiagnosticsAssert;
 using static DialogueDown.Tests.Support.DialogueAstAssert;
 
 namespace DialogueDown.Tests.Script.Desugar;
@@ -24,7 +25,7 @@ public sealed class StyledJumpFixTests
 
         var fix = StyledJumpFix.Create(chain, jump.Span, jump.LabelSpan!.Value);
 
-        Assert.Equal(fixedSource, SourceText.WithFix(source, fix));
+        AssertFixesTo(source, fix, fixedSource);
     }
 
     [Theory]
@@ -36,7 +37,7 @@ public sealed class StyledJumpFixTests
 
         var fix = StyledJumpFix.Create(chain, link.Span, link.LabelSpan!.Value);
 
-        Assert.Equal(fixedSource, SourceText.WithFix(source, fix));
+        AssertFixesTo(source, fix, fixedSource);
     }
 
     [Fact]
@@ -47,7 +48,7 @@ public sealed class StyledJumpFixTests
 
         var fix = StyledJumpFix.Create(chain, jump.Span, jump.LabelSpan!.Value);
 
-        Assert.Equal("Alice: => [](#m)", SourceText.WithFix(Source, fix));
+        AssertFixesTo(Source, fix, "Alice: => [](#m)");
     }
 
     [Fact]
