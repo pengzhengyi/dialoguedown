@@ -117,7 +117,7 @@ that kind, and a request always has at least one.
 | Type | Responsibility | Collaborators |
 | --- | --- | --- |
 | `Resolve(booleanKeys, textKeys, numberKeys)` | A reverse request: the keys one moment at a node needs answered, grouped by the kind of answer each needs | `Request`, alongside `Perform` |
-| `Supply(answers)` | The command answering it | `Command` |
+| `Supply(answers)` | The command answering it; `Supply.Empty` with `WithBoolean`, `WithText`, and `WithNumber` builds one an answer at a time (not built yet) | `Command` |
 | `Answer` | What the world said about one key, as a closed union | `AnswerJsonConverter` |
 | `AnswerJsonConverter` | Reads and writes an answer as the bare JSON value it is | Every reader of a supply |
 | `AwaitingSupply(node, keys, moment)` | Where a run is between the ask and its answer | `Situation`, alongside `AwaitingDone` |
@@ -222,6 +222,23 @@ number too large for a double, such as `1e400`, reads as infinity, so the run ca
 refuse it as an invalid weight. Keeping the rule in the package rather than in each
 reader is what stops a fixture, a recorded session, and a driver on the far side of
 a socket from each inventing their own.
+
+In C#, a host builds a supply one answer at a time, each method named for the
+member it adds:
+
+```csharp
+var answers = Supply.Empty
+    .WithBoolean("Alice.HasKey", false)
+    .WithText("playerName", "Robin")
+    .WithNumber("Guard.Mood", 20);
+```
+
+Each call returns a new supply, and a key given twice keeps the last answer.
+Without these methods, every supply spells out `ImmutableDictionary<string, Answer>`,
+because a dictionary of `TextAnswer` is not a dictionary of `Answer`. They check
+nothing against a request; A4's check is the only one. They are not built yet:
+[Keeping a Session](./Keeping%20a%20Session.md) builds them, along with the
+session a host sends a supply through.
 
 A request groups its keys under the same three kinds, each group named for the
 member that answers it:

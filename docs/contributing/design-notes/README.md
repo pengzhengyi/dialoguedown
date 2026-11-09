@@ -117,7 +117,8 @@ flowchart LR
     AW --> SL["8. Speaking a Line"]
     SL --> OC["9. Offering a Choice"]
     OC --> DR["10. Drawing a Random Option"]
-    DR --> RUN(["players, adapters"])
+    DR --> KS["11. Keeping a Session"]
+    KS --> RUN(["players, adapters"])
 ```
 
 | Order | Note | What it covers | Status |
@@ -132,6 +133,7 @@ flowchart LR
 | 8 | [Speaking a Line](./runtime/Speaking%20a%20Line.md) | How the runner plays a line's words and commands in written order, stopping inside the line only before a query written after a command | Implemented |
 | 9 | [Offering a Choice](./runtime/Offering%20a%20Choice.md) | How the runner offers a menu with `Offer`, and follows the option the player takes with `Choose` | Implemented |
 | 10 | [Drawing a Random Option](./runtime/Drawing%20a%20Random%20Option.md) | How the runner plays a random choice: the host supplies a draw with `Drawn`, and the runner turns it into the random option the weights give | Implemented |
+| 11 | [Keeping a Session](./runtime/Keeping%20a%20Session.md) | How a run is kept between commands: a `PlaySession` with its state, the step a driver is working through, a log to replay, and the JSON its messages cross a process in | Approved; not implemented |
 
 ### Language constructs
 

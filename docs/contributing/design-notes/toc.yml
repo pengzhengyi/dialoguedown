@@ -40,6 +40,8 @@
     href: runtime/Offering a Choice.md
   - name: Drawing a Random Option
     href: runtime/Drawing a Random Option.md
+  - name: Keeping a Session
+    href: runtime/Keeping a Session.md
 - name: Language constructs
   items:
   - name: Progression Order

@@ -56,7 +56,7 @@ component note owns its own details; the compile-time linker is
 | **Playbook** | The compiled, portable artifact for **one script**: nodes, edges, tables, and a compatibility header. What a compile emits and a runtime loads. |
 | **Runner** | The pure function that advances play: given a playbook, a `PlayState`, and one command, it returns the next state and the events it reported. |
 | **`PlayState`** | An immutable value: where play is. It *is* the save. |
-| **`PlaySession`** | The stateful shell around the runner: holds the current `PlayState`, talks to the driver, records the transcript. Not built. |
+| **`PlaySession`** | The stateful shell around the runner: holds the current `PlayState`, the step a driver is working through, and a log of every command; see [Keeping a Session](./Keeping%20a%20Session.md). Not built. |
 | **Driver** | The party that drives a session — a CLI, the report, a game, a debugger. It sends commands and answers requests. |
 | **World** | The game state a script asks about. A **role behind the driver**, not a separate protocol party. |
 | **Event** | Something the runner reports: speech, a menu, a request, the end, a refusal. |
@@ -223,9 +223,9 @@ Guidance for the component that builds it:
 The runner is a **total transition function over immutable state**. It performs no
 I/O, holds no reference to a host, and never calls out; its signature, situations,
 and refusals are owned by the [Runner](./Runner.md) note. `PlaySession` is the
-imperative shell: it holds the current state, performs transport, and records the
-transcript. Dialogue advances at human speed, so allocating a small record per
-step costs nothing measurable.
+imperative shell: it holds the current state and records every command sent, as
+[Keeping a Session](./Keeping%20a%20Session.md) designs. Dialogue advances at human
+speed, so allocating a small record per step costs nothing measurable.
 
 ### The protocol
 
@@ -364,8 +364,9 @@ number, independent of the playbook's, as ink versions `StoryState` separately.
 
 Replaying `(playbook, PlayLog)` reproduces the transcript *and* the state, because
 `Step` is deterministic and supplied answers are recorded. A `PlayLog` is therefore
-also a **perfect bug report**. Replay is safe because a replaying driver runs in
-`Simulate`, so no effect fires twice.
+also a **perfect bug report**. Replay is safe because it sends the log to a fresh
+session rather than to a host: the recorded `Done`, `Supply`, and `Drawn` stand in
+for the effects, the world, and chance, so no effect fires twice.
 
 ```text
 SaveEnvelope { saveVersion, playbookFingerprint, playState, transcript?, log? }
