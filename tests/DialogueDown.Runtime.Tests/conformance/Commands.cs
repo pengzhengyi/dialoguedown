@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using DialogueDown.Conformance;
 using DialogueDown.Runtime.Protocol;
+using DialogueDown.Runtime.Protocol.Readers;
 using DialogueDown.Runtime.Tests.Conformance.Readers;
 
 namespace DialogueDown.Runtime.Tests.Conformance;
@@ -51,7 +52,14 @@ internal static class Commands
             return false;
         }
 
-        command = reader.Read(payload);
+        try
+        {
+            command = reader.Read(payload);
+        }
+        catch (JsonException error)
+        {
+            throw new InvalidFixtureException(error.Message, error);
+        }
 
         return true;
     }

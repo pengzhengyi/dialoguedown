@@ -1,8 +1,7 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
-using DialogueDown.Conformance;
-using DialogueDown.Runtime.Protocol;
 
-namespace DialogueDown.Runtime.Tests.Conformance.Readers;
+namespace DialogueDown.Runtime.Protocol.Readers;
 
 /// <summary>Reads <c>done</c>, which carries nothing.</summary>
 internal sealed class DoneReader : ICommandReader
@@ -14,5 +13,5 @@ internal sealed class DoneReader : ICommandReader
     public Command Read(JsonNode? payload) =>
         payload is null
             ? new Done()
-            : throw new InvalidFixtureException("A done send carries nothing.");
+            : throw new JsonException("A done send carries nothing.");
 }

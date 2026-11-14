@@ -54,12 +54,12 @@ public sealed class CommandsTests
         AssertNotReadable("""{ "frobnicate": 1 }""");
     }
 
-    [Fact]
-    public void TryRead_APayloadAfterABareCommand_IsAFixtureBug()
+    [Theory]
+    [InlineData("""{ "next": true }""")]
+    [InlineData("""{ "done": true }""")]
+    public void TryRead_APayloadAfterABareCommand_IsAFixtureBug(string json)
     {
-        // The schema sends `done` as a bare name, so a payload beside it is reported as a fixture
-        // mistake.
-        Assert.Throws<InvalidFixtureException>(() => Commands.TryRead(Sent("""{ "done": true }"""), out _));
+        Assert.Throws<InvalidFixtureException>(() => Commands.TryRead(Sent(json), out _));
     }
 
     [Fact]
