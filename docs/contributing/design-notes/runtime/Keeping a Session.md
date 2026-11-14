@@ -386,6 +386,15 @@ second set:
   runtime, and the harness reads every `send` through them. The answers in a
   `supply` keep the reading `AnswerJsonConverter` already gives them. A `failed`
   needs an explanation of at least one character, as the schema says.
+- **A fixed registry selects the reader by command name.** `System.Text.Json`
+  parses the message, and each registered reader owns its command's payload rules.
+  The dispatch keeps the distinction between a bare string and an object, so
+  `"next"` cannot be confused with `{ "next": null }`. This reuses the harness's
+  keyed-reader pattern without a dependency injection container or another package.
+  Built-in type discriminator configuration would require objects such as
+  `{ "kind": "next" }`; changing the protocol to fit that configuration would not
+  remove its payload checks or its distinction between unsupported and invalid
+  messages.
 
 JSON has no way to write a number that is not finite. A host in the same process can
 still send one, such as `Drawn(double.NaN)`, which the runner refuses and the log
