@@ -16,9 +16,18 @@ public sealed class PlayabilityTests
     }
 
     [Fact]
-    public void CanPlay_ASendNoReaderOwns_IsNot()
+    public void CanPlay_AnUnsupportedSend_IsNot()
     {
-        AssertNotPlayable(Sent("""{ "frobnicate": 0 }"""));
+        AssertNotPlayable(SentCommand("describe"));
+    }
+
+    [Theory]
+    [InlineData("\"frobnicate\"")]
+    [InlineData("""{ "start": true }""")]
+    [InlineData("""{ "next": null }""")]
+    public void CanPlay_AnInvalidSend_IsAFixtureBug(string json)
+    {
+        Assert.Throws<InvalidFixtureException>(() => Playability.CanPlay(Sent(json)));
     }
 
     [Fact]
@@ -37,9 +46,9 @@ public sealed class PlayabilityTests
     }
 
     [Fact]
-    public void WhyNotPlayable_OfASendNoReaderOwns_NamesItsCommand()
+    public void WhyNotPlayable_OfAnUnsupportedSend_NamesItsCommand()
     {
-        AssertNotPlayable(Sent("""{ "frobnicate": 0 }"""), "nothing sends frobnicate yet");
+        AssertNotPlayable(Sent("""{ "start": "the-inn" }"""), "nothing sends start yet");
     }
 
     [Fact]
@@ -63,12 +72,12 @@ public sealed class PlayabilityTests
     {
         var session = ImmutableArray.Create<SessionEntry>(
             SentCommand("next"),
-            SentCommand("frobnicate"),
-            SentCommand("frobnicate"),
-            Sent("""{ "twiddle": 0 }"""),
-            Sent("""{ "twiddle": 1 }"""));
+            SentCommand("describe"),
+            SentCommand("describe"),
+            Sent("""{ "start": "the-inn" }"""),
+            Sent("""{ "start": "the-gate" }"""));
 
-        AssertNotPlayable(session, "nothing sends frobnicate yet", "nothing sends twiddle yet");
+        AssertNotPlayable(session, "nothing sends describe yet", "nothing sends start yet");
     }
 
     [Fact]

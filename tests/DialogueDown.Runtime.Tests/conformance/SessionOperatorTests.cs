@@ -1,3 +1,4 @@
+using DialogueDown.Conformance;
 using DialogueDown.Runtime.Protocol;
 using static DialogueDown.Runtime.Tests.Conformance.SessionOperatorAssert;
 using static DialogueDown.Runtime.Tests.Conformance.SessionOutcomeAssert;
@@ -60,12 +61,24 @@ public sealed class SessionOperatorTests
     }
 
     [Fact]
-    public void Send_UnknownMessage_ReturnsNotYetPlayableWithoutAdvancing()
+    public void Send_UnknownMessage_IsAFixtureBugWithoutAdvancing()
     {
         var op = new SessionOperator(PlayContextFactory.OneLine());
         var stateBefore = op.State;
 
-        AssertNotYetPlayable(op.SendCommand("frobnicate"), "nothing sends frobnicate yet");
+        Assert.Throws<InvalidFixtureException>(() => op.SendCommand("frobnicate"));
+
+        Assert.Equal(stateBefore, op.State);
+        AssertNoUnreadEvents(op);
+    }
+
+    [Fact]
+    public void Send_UnsupportedMessage_ReturnsNotYetPlayableWithoutAdvancing()
+    {
+        var op = new SessionOperator(PlayContextFactory.OneLine());
+        var stateBefore = op.State;
+
+        AssertNotYetPlayable(op.SendCommand("describe"), "nothing sends describe yet");
 
         Assert.Equal(stateBefore, op.State);
         AssertNoUnreadEvents(op);

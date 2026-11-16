@@ -31,8 +31,8 @@ internal sealed class SessionOperator
     /// </summary>
     /// <param name="send">The session entry naming what to send.</param>
     /// <returns>
-    /// A conforming outcome once the runner was stepped, or a not-yet-playable one when no reader
-    /// owns the message.
+    /// A conforming outcome once the runner was stepped, or a not-yet-playable one when the runtime
+    /// does not support the message.
     /// </returns>
     public SessionOutcome Send(Send send)
     {

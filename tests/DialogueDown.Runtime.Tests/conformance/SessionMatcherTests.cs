@@ -47,11 +47,45 @@ public sealed class SessionMatcherTests
     }
 
     [Fact]
-    public void ASendNothingPlaysYetIsNotYetPlayable()
+    public void AnUnsupportedSendIsNotYetPlayable()
     {
         AssertNotYetPlayable(
-            Match(PlayContextFactory.OneLine(), SentCommand("frobnicate")),
-            "nothing sends frobnicate yet");
+            Match(PlayContextFactory.OneLine(), SentCommand("describe")),
+            "nothing sends describe yet");
+    }
+
+    [Fact]
+    public void AnUnknownSendIsAFixtureBug()
+    {
+        Assert.Throws<InvalidFixtureException>(
+            () => Match(PlayContextFactory.OneLine(), SentCommand("frobnicate")));
+    }
+
+    [Fact]
+    public void ASessionWithABareStartBeginsOnce()
+    {
+        AssertConformed(Match(
+            PlayContextFactory.OneLine(),
+            SentCommand("start"),
+            Expected("""{ "said": { "speaker": "Alice", "speech": "Hello." } }"""),
+            SentCommand("next"),
+            Expected("""{ "ended": {} }""")));
+    }
+
+    [Fact]
+    public void ABareStartRestartsTheRun()
+    {
+        AssertConformed(Match(
+            PlayContextFactory.TwoLines(),
+            Expected("""{ "said": { "speaker": "Alice", "speech": "Hello." } }"""),
+            SentCommand("next"),
+            Expected("""{ "said": { "speaker": "Bob", "speech": "Goodbye." } }"""),
+            SentCommand("start"),
+            Expected("""{ "said": { "speaker": "Alice", "speech": "Hello." } }"""),
+            SentCommand("next"),
+            Expected("""{ "said": { "speaker": "Bob", "speech": "Goodbye." } }"""),
+            SentCommand("next"),
+            Expected("""{ "ended": {} }""")));
     }
 
     [Fact]
@@ -59,7 +93,9 @@ public sealed class SessionMatcherTests
     {
         var op = new SessionOperator(PlayContextFactory.OneLine());
 
-        SessionMatcher.Match(op, [Sent("""{ "start": {} }""")]);
+        AssertNotYetPlayable(
+            SessionMatcher.Match(op, [Sent("""{ "start": "the-inn" }""")]),
+            "nothing sends start yet");
 
         // Starting it anyway would have queued the opening line before the session asked for it.
         Assert.Equal(0, op.UnreadEventCount);

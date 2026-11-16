@@ -14,8 +14,8 @@ namespace DialogueDown.Runtime.Tests.Conformance;
 /// playable rather than as a divergence. The screen restates what the runner can play, so a test
 /// checks that the two agree.
 /// <para>
-/// A node is playable by its kind. A send is playable when a reader owns it, and an expectation
-/// when the harness can check every claim in it.
+/// A node is playable by its kind. A send is playable when the runtime reads it as a command,
+/// and an expectation when the harness can check every claim in it.
 /// </para>
 /// </remarks>
 internal static class Playability
