@@ -13,12 +13,13 @@ public static class ProtocolJson
             new StartReader(),
             new NextReader(),
             new DoneReader(),
+            new FailedReader(),
             new DescribeReader());
 
-    /// <summary>Reads a bare command name from JSON.</summary>
-    /// <param name="json">A JSON string such as <c>"next"</c>.</param>
-    /// <returns>The command the name identifies.</returns>
-    /// <exception cref="JsonException">The input is malformed or is not a bare command.</exception>
+    /// <summary>Reads a command from JSON.</summary>
+    /// <param name="json">A command name or a single-property object holding its payload.</param>
+    /// <returns>The command the message describes.</returns>
+    /// <exception cref="JsonException">The input is malformed or does not match a command's JSON form.</exception>
     /// <exception cref="NotSupportedException">The message is defined but is not supported.</exception>
     public static Command ReadCommand(string json)
     {
@@ -43,7 +44,7 @@ public static class ProtocolJson
         }
 
         throw new JsonException(
-            $"Expected a bare command name such as \"next\"; received {message.GetRawText()}.");
+            $"Expected a command name or an object holding one non-null payload; received {message.GetRawText()}.");
     }
 
     private static Command ReadNamed(string key, JsonNode? payload)

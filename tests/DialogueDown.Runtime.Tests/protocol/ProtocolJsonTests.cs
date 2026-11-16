@@ -16,6 +16,16 @@ public sealed class ProtocolJsonTests
         Assert.IsType(commandType, command);
     }
 
+    [Fact]
+    public void ReadCommand_AFailedEffect_PreservesTheHostsExplanation()
+    {
+        var command = ProtocolJson.ReadCommand("""
+            { "failed": "the door is jammed" }
+            """);
+
+        Assert.Equal(new Failed("the door is jammed"), command);
+    }
+
     [Theory]
     [InlineData("\"describe\"", "describe")]
     [InlineData("""{ "start": "the-inn" }""", "start")]
@@ -45,6 +55,10 @@ public sealed class ProtocolJsonTests
     [InlineData("""{ "describe": null }""")]
     [InlineData("""{ "next": true }""")]
     [InlineData("""{ "describe": true }""")]
+    [InlineData("\"failed\"")]
+    [InlineData("""{ "failed": "" }""")]
+    [InlineData("""{ "failed": null }""")]
+    [InlineData("""{ "failed": 42 }""")]
     [InlineData("""{ "unknown": true }""")]
     [InlineData("""{ "start": "the-inn", "next": null }""")]
     [InlineData("""{ "start": "the-inn", "start": "the-gate" }""")]

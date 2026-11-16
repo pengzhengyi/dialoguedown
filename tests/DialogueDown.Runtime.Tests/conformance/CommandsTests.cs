@@ -25,6 +25,12 @@ public sealed class CommandsTests
     }
 
     [Fact]
+    public void TryRead_FailedWithoutAnExplanation_IsAFixtureBug()
+    {
+        Assert.Throws<InvalidFixtureException>(() => Commands.TryRead(Sent("""{ "failed": "" }"""), out _));
+    }
+
+    [Fact]
     public void TryRead_Choose_IsTheChooseCommand()
     {
         AssertReadableCommand<Choose>("""{ "choose": 0 }""");
