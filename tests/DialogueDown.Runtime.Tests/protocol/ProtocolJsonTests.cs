@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using DialogueDown.Runtime.Protocol;
 
 namespace DialogueDown.Runtime.Tests.Protocol;
@@ -14,6 +15,7 @@ public sealed class ProtocolJsonTests
         var command = ProtocolJson.ReadCommand(json);
 
         Assert.IsType(commandType, command);
+        Assert.IsType(commandType, ProtocolJson.ReadCommand(JsonNode.Parse(json)));
     }
 
     [Fact]
@@ -39,11 +41,52 @@ public sealed class ProtocolJsonTests
     [Theory]
     [InlineData("""{ "drawn": 0.7 }""", 0.7)]
     [InlineData("""{ "drawn": 1.5 }""", 1.5)]
+    [InlineData("""{ "drawn": 1e400 }""", double.PositiveInfinity)]
     public void ReadCommand_ADraw_PreservesTheNumberWithoutCheckingItsRange(string json, double value)
     {
         var command = ProtocolJson.ReadCommand(json);
 
         Assert.Equal(new Drawn(value), command);
+        Assert.Equal(new Drawn(value), ProtocolJson.ReadCommand(JsonNode.Parse(json)));
+    }
+
+    [Fact]
+    public void ReadCommand_ADrawNodeBuiltWithAnInteger_ReadsTheNumber()
+    {
+        var message = new JsonObject { ["drawn"] = 1 };
+
+        var command = ProtocolJson.ReadCommand(message);
+
+        Assert.Equal(new Drawn(1.0), command);
+    }
+
+    [Fact]
+    public void ReadCommand_AChoiceNodeBuiltWithALong_ReadsTheIndex()
+    {
+        var message = new JsonObject { ["choose"] = 7L };
+
+        var command = ProtocolJson.ReadCommand(message);
+
+        Assert.Equal(new Choose(7), command);
+    }
+
+    [Fact]
+    public void ReadCommand_DoesNotChangeTheInputNode()
+    {
+        var message = new JsonObject { ["choose"] = 7 };
+        var original = message.DeepClone();
+
+        ProtocolJson.ReadCommand(message);
+
+        Assert.True(JsonNode.DeepEquals(original, message), "Reading must leave the input JSON unchanged.");
+    }
+
+    [Fact]
+    public void ReadCommand_ANodeWithANumberJsonCannotWrite_IsInvalidInput()
+    {
+        var message = new JsonObject { ["drawn"] = double.NaN };
+
+        Assert.Throws<JsonException>(() => ProtocolJson.ReadCommand(message));
     }
 
     [Fact]
@@ -74,6 +117,11 @@ public sealed class ProtocolJsonTests
         var error = Assert.Throws<NotSupportedException>(() => ProtocolJson.ReadCommand(json));
 
         Assert.Contains(name, error.Message);
+
+        var nodeError = Assert.Throws<NotSupportedException>(
+            () => ProtocolJson.ReadCommand(JsonNode.Parse(json)));
+
+        Assert.Contains(name, nodeError.Message);
     }
 
     [Fact]
@@ -82,6 +130,11 @@ public sealed class ProtocolJsonTests
         var error = Assert.Throws<JsonException>(() => ProtocolJson.ReadCommand("\"unknown\""));
 
         Assert.Contains("unknown", error.Message);
+
+        var nodeError = Assert.Throws<JsonException>(
+            () => ProtocolJson.ReadCommand(JsonValue.Create("unknown")));
+
+        Assert.Contains("unknown", nodeError.Message);
     }
 
     [Theory]
@@ -113,6 +166,7 @@ public sealed class ProtocolJsonTests
     public void ReadCommand_AMessageWithTheWrongShape_IsInvalidInput(string json)
     {
         Assert.Throws<JsonException>(() => ProtocolJson.ReadCommand(json));
+        Assert.Throws<JsonException>(() => ProtocolJson.ReadCommand(JsonNode.Parse(json)));
     }
 
     [Fact]

@@ -29,8 +29,31 @@ public static class ProtocolJson
         ArgumentNullException.ThrowIfNull(json);
 
         using var document = JsonDocument.Parse(json);
-        var message = document.RootElement;
+        return ReadCommand(document.RootElement);
+    }
 
+    /// <summary>Reads a command from an existing JSON node without changing it.</summary>
+    /// <param name="json">The message; <see langword="null"/> represents JSON null.</param>
+    /// <returns>The command the message describes.</returns>
+    /// <exception cref="JsonException">The node cannot represent a valid command message.</exception>
+    /// <exception cref="NotSupportedException">The message is defined but is not supported.</exception>
+    public static Command ReadCommand(JsonNode? json)
+    {
+        JsonElement message;
+        try
+        {
+            message = JsonSerializer.SerializeToElement(json);
+        }
+        catch (Exception error) when (error is ArgumentException or NotSupportedException)
+        {
+            throw new JsonException($"The message cannot be represented as JSON: {error.Message}", error);
+        }
+
+        return ReadCommand(message);
+    }
+
+    private static Command ReadCommand(JsonElement message)
+    {
         if (message.ValueKind == JsonValueKind.String)
         {
             return ReadNamed(message.GetString()!, payload: null);
