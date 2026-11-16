@@ -37,6 +37,16 @@ public sealed class ProtocolJsonTests
     }
 
     [Theory]
+    [InlineData("""{ "drawn": 0.7 }""", 0.7)]
+    [InlineData("""{ "drawn": 1.5 }""", 1.5)]
+    public void ReadCommand_ADraw_PreservesTheNumberWithoutCheckingItsRange(string json, double value)
+    {
+        var command = ProtocolJson.ReadCommand(json);
+
+        Assert.Equal(new Drawn(value), command);
+    }
+
+    [Theory]
     [InlineData("\"describe\"", "describe")]
     [InlineData("""{ "start": "the-inn" }""", "start")]
     public void ReadCommand_AKnownUnsupportedMessage_NamesWhatIsNotSupported(string json, string name)
@@ -72,6 +82,8 @@ public sealed class ProtocolJsonTests
     [InlineData("\"choose\"")]
     [InlineData("""{ "choose": -1 }""")]
     [InlineData("""{ "choose": "Go east" }""")]
+    [InlineData("\"drawn\"")]
+    [InlineData("""{ "drawn": "0.7" }""")]
     [InlineData("""{ "unknown": true }""")]
     [InlineData("""{ "start": "the-inn", "next": null }""")]
     [InlineData("""{ "start": "the-inn", "start": "the-gate" }""")]

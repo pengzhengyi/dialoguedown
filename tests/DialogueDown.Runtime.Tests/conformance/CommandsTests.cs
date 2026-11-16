@@ -49,6 +49,12 @@ public sealed class CommandsTests
     }
 
     [Fact]
+    public void TryRead_DrawnWrittenAsWords_IsAFixtureBug()
+    {
+        Assert.Throws<InvalidFixtureException>(() => Commands.TryRead(Sent("""{ "drawn": "0.7" }"""), out _));
+    }
+
+    [Fact]
     public void TryRead_Describe_IsNotPlayedYet()
     {
         AssertNotReadable("\"describe\"");

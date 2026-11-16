@@ -1,10 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using DialogueDown.Conformance;
-using DialogueDown.Runtime.Protocol;
-using DialogueDown.Runtime.Protocol.Readers;
 
-namespace DialogueDown.Runtime.Tests.Conformance.Readers;
+namespace DialogueDown.Runtime.Protocol.Readers;
 
 /// <summary>Reads <c>drawn</c>, which carries the host's draw.</summary>
 /// <remarks>
@@ -22,5 +19,5 @@ internal sealed class DrawnReader : ICommandReader
     private static double Draw(JsonNode? payload) =>
         payload?.GetValueKind() == JsonValueKind.Number
             ? payload.GetValue<double>()
-            : throw new InvalidFixtureException("A drawn send carries the host's draw, as a number.");
+            : throw new JsonException("A drawn send carries the host's draw, as a number.");
 }
