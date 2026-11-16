@@ -106,11 +106,12 @@
       "oneOf": [
         {
           "enum": [
+            "start",
             "next",
             "done",
             "describe"
           ],
-          "description": "Advance one step, report that the effect just asked for has been carried out, or ask where the run stands."
+          "description": "Begin at the entry, advance one step, report that the requested effects were performed, or ask where the run stands."
         },
         {
           "type": "object",
