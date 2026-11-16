@@ -26,6 +26,16 @@ public sealed class ProtocolJsonTests
         Assert.Equal(new Failed("the door is jammed"), command);
     }
 
+    [Fact]
+    public void ReadCommand_AChoice_PreservesTheOptionIndex()
+    {
+        var command = ProtocolJson.ReadCommand("""
+            { "choose": 7 }
+            """);
+
+        Assert.Equal(new Choose(7), command);
+    }
+
     [Theory]
     [InlineData("\"describe\"", "describe")]
     [InlineData("""{ "start": "the-inn" }""", "start")]
@@ -59,6 +69,9 @@ public sealed class ProtocolJsonTests
     [InlineData("""{ "failed": "" }""")]
     [InlineData("""{ "failed": null }""")]
     [InlineData("""{ "failed": 42 }""")]
+    [InlineData("\"choose\"")]
+    [InlineData("""{ "choose": -1 }""")]
+    [InlineData("""{ "choose": "Go east" }""")]
     [InlineData("""{ "unknown": true }""")]
     [InlineData("""{ "start": "the-inn", "next": null }""")]
     [InlineData("""{ "start": "the-inn", "start": "the-gate" }""")]

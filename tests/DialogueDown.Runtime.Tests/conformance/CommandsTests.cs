@@ -37,6 +37,12 @@ public sealed class CommandsTests
     }
 
     [Fact]
+    public void TryRead_ChooseWithANegativePosition_IsAFixtureBug()
+    {
+        Assert.Throws<InvalidFixtureException>(() => Commands.TryRead(Sent("""{ "choose": -1 }"""), out _));
+    }
+
+    [Fact]
     public void TryRead_Drawn_IsTheDrawnCommand()
     {
         AssertReadableCommand<Drawn>("""{ "drawn": 0.7 }""");

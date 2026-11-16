@@ -14,6 +14,7 @@ public static class ProtocolJson
             new NextReader(),
             new DoneReader(),
             new FailedReader(),
+            new ChooseReader(),
             new DescribeReader());
 
     /// <summary>Reads a command from JSON.</summary>

@@ -1,9 +1,7 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
-using DialogueDown.Conformance;
-using DialogueDown.Runtime.Protocol;
-using DialogueDown.Runtime.Protocol.Readers;
 
-namespace DialogueDown.Runtime.Tests.Conformance.Readers;
+namespace DialogueDown.Runtime.Protocol.Readers;
 
 /// <summary>Reads <c>choose</c>, which carries the position of the option taken.</summary>
 /// <remarks>
@@ -21,6 +19,6 @@ internal sealed class ChooseReader : ICommandReader
     private static int Position(JsonNode? payload) =>
         payload is JsonValue value && value.TryGetValue<int>(out var position) && position >= 0
             ? position
-            : throw new InvalidFixtureException(
+            : throw new JsonException(
                 "A choose send carries the position of the option taken, as a whole number from 0.");
 }
