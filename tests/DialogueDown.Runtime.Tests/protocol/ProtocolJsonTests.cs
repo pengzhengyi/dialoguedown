@@ -46,6 +46,26 @@ public sealed class ProtocolJsonTests
         Assert.Equal(new Drawn(value), command);
     }
 
+    [Fact]
+    public void ReadCommand_ASupply_PreservesEachAnswerAndItsKind()
+    {
+        var command = ProtocolJson.ReadCommand("""
+            {
+                "supply": {
+                    "Alice.HasKey": false,
+                    "playerName": "Robin",
+                    "Guard.Mood": 20
+                }
+            }
+            """);
+
+        var answers = Assert.IsType<Supply>(command).Answers;
+        Assert.Equal(3, answers.Count);
+        Assert.Equal(new BooleanAnswer(false), answers["Alice.HasKey"]);
+        Assert.Equal(new TextAnswer("Robin"), answers["playerName"]);
+        Assert.Equal(new NumberAnswer(20), answers["Guard.Mood"]);
+    }
+
     [Theory]
     [InlineData("\"describe\"", "describe")]
     [InlineData("""{ "start": "the-inn" }""", "start")]
@@ -84,6 +104,9 @@ public sealed class ProtocolJsonTests
     [InlineData("""{ "choose": "Go east" }""")]
     [InlineData("\"drawn\"")]
     [InlineData("""{ "drawn": "0.7" }""")]
+    [InlineData("\"supply\"")]
+    [InlineData("""{ "supply": [] }""")]
+    [InlineData("""{ "supply": { "Alice.HasKey": null } }""")]
     [InlineData("""{ "unknown": true }""")]
     [InlineData("""{ "start": "the-inn", "next": null }""")]
     [InlineData("""{ "start": "the-inn", "start": "the-gate" }""")]

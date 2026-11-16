@@ -55,6 +55,13 @@ public sealed class CommandsTests
     }
 
     [Fact]
+    public void TryRead_ASupplyWithANullAnswer_IsAFixtureBug()
+    {
+        Assert.Throws<InvalidFixtureException>(
+            () => Commands.TryRead(Sent("""{ "supply": { "Alice.HasKey": null } }"""), out _));
+    }
+
+    [Fact]
     public void TryRead_Describe_IsNotPlayedYet()
     {
         AssertNotReadable("\"describe\"");

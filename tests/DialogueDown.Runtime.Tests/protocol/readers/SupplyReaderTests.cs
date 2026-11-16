@@ -1,8 +1,9 @@
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using DialogueDown.Runtime.Protocol;
-using static DialogueDown.Runtime.Tests.Conformance.Readers.CommandReaderAssert;
+using DialogueDown.Runtime.Protocol.Readers;
 
-namespace DialogueDown.Runtime.Tests.Conformance.Readers;
+namespace DialogueDown.Runtime.Tests.Protocol.Readers;
 
 public sealed class SupplyReaderTests
 {
@@ -17,8 +18,18 @@ public sealed class SupplyReaderTests
         AssertReadAnswers("""{ "playerName": "Robin" }""", ("playerName", new TextAnswer("Robin")));
 
     [Fact]
+    public void Read_EmptyWords_AreAnEmptyTextAnswer() =>
+        AssertReadAnswers("""{ "playerName": "" }""", ("playerName", new TextAnswer("")));
+
+    [Fact]
     public void Read_ANumber_IsANumberAnswer() =>
         AssertReadAnswers("""{ "Guard.Mood": 20 }""", ("Guard.Mood", new NumberAnswer(20)));
+
+    [Fact]
+    public void Read_ANumberPastWhatADoubleHolds_IsAnInfiniteNumberAnswer() =>
+        AssertReadAnswers(
+            """{ "Guard.Mood": 1e400 }""",
+            ("Guard.Mood", new NumberAnswer(double.PositiveInfinity)));
 
     [Fact]
     public void Read_AnswersOfEveryKindTogether_KeepsEachToItsOwn() =>
@@ -32,17 +43,21 @@ public sealed class SupplyReaderTests
     public void Read_AnEmptyObject_IsASupplyWithNoAnswers() => AssertReadAnswers("{ }");
 
     [Fact]
-    public void Read_AnAnswerOfNoKind_IsAFixtureBug() =>
-        AssertRejected(_reader, """{ "Alice.HasKey": [] }""");
+    public void Read_AnAnswerOfNoKind_IsInvalidJsonNamingTheKey()
+    {
+        var error = Assert.Throws<JsonException>(
+            () => _reader.Read(JsonNode.Parse("""{ "Alice.HasKey": [] }""")));
+
+        Assert.Contains("Alice.HasKey", error.Message);
+    }
 
     [Fact]
-    public void Read_AKeyAnsweredWithNothing_IsAFixtureBug() =>
-        AssertRejected(_reader, """{ "Alice.HasKey": null }""");
+    public void Read_AKeyAnsweredWithNothing_IsInvalidJson() =>
+        Assert.Throws<JsonException>(() => _reader.Read(JsonNode.Parse("""{ "Alice.HasKey": null }""")));
 
     [Fact]
-    public void Read_TheBareNameWithNothingBesideIt_IsAFixtureBug() =>
-        // A supply always carries what the world answered, so there is no bare form of it.
-        AssertRejected(_reader, payload: null);
+    public void Read_TheBareNameWithNothingBesideIt_IsInvalidJson() =>
+        Assert.Throws<JsonException>(() => _reader.Read(payload: null));
 
     /// <summary>Asserts a supply send reads as exactly these answers, and no others.</summary>
     /// <param name="payload">What the send carries beside its key.</param>

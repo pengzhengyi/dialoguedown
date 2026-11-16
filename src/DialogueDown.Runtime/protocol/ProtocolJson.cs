@@ -14,6 +14,7 @@ public static class ProtocolJson
             new NextReader(),
             new DoneReader(),
             new FailedReader(),
+            new SupplyReader(),
             new ChooseReader(),
             new DrawnReader(),
             new DescribeReader());
