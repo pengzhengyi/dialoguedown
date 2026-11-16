@@ -1,4 +1,6 @@
-namespace DialogueDown.Runtime.Tests.Conformance;
+using DialogueDown.Runtime.Protocol;
+
+namespace DialogueDown.Runtime.Tests.Protocol;
 
 public sealed class KeyedHandlersTests
 {

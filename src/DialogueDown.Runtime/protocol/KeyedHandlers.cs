@@ -1,4 +1,4 @@
-namespace DialogueDown.Runtime.Tests.Conformance;
+namespace DialogueDown.Runtime.Protocol;
 
 /// <summary>Indexes handlers by the key each owns, such as "next" in a send or "said" in an expectation.</summary>
 internal static class KeyedHandlers
