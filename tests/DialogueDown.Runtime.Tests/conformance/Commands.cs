@@ -3,98 +3,58 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using DialogueDown.Conformance;
 using DialogueDown.Runtime.Protocol;
-using DialogueDown.Runtime.Protocol.Readers;
 
 namespace DialogueDown.Runtime.Tests.Conformance;
 
 /// <summary>Reads what a session sends.</summary>
 /// <remarks>
-/// Each command has a reader of its own. <see cref="TryRead"/> answers <see langword="false"/> for
-/// a send no reader owns, which the caller reports as not yet playable; a send that names a command
-/// but gives it the wrong shape is a fixture bug.
+/// The runtime reads each command. A recognized but unsupported message is not yet playable;
+/// an unknown name or an invalid message shape is a fixture bug.
 /// </remarks>
 internal static class Commands
 {
-    // Bare and shaped commands share one key space.
-    private static readonly IReadOnlyDictionary<string, ICommandReader> _byKey =
-        KeyedHandlers.ByKey<ICommandReader>(
-            reader => reader.Key,
-            new NextReader(),
-            new DoneReader(),
-            new FailedReader(),
-            new SupplyReader(),
-            new ChooseReader(),
-            new DrawnReader());
-
     /// <summary>The display name of a send: the command it names, or its message when it names none.</summary>
     /// <param name="send">What the session sends, in the corpus's own words.</param>
     /// <returns>The display name.</returns>
-    public static string NameOf(Send send) =>
-        TryReadKeyAndPayload(send.Message, out var key, out _) ? key : send.Message.ToJsonString();
+    public static string NameOf(Send send)
+    {
+        var message = send.Message;
+        if (message.GetValueKind() == JsonValueKind.String)
+        {
+            return message.GetValue<string>();
+        }
+
+        return message is JsonObject { Count: 1 } shaped
+            ? shaped.First().Key
+            : message.ToJsonString();
+    }
 
     /// <summary>Reads the command a send names.</summary>
     /// <param name="send">What the session sends, in the corpus's own words.</param>
-    /// <param name="command">The command, or <see langword="null"/> when no reader owns the send.</param>
-    /// <returns><see langword="true"/> when a reader owns the send and the shape it gives it is one it can take.</returns>
-    /// <exception cref="InvalidFixtureException">The send gives a command a shape it cannot take.</exception>
+    /// <param name="command">The command, or <see langword="null"/> when the send is not supported.</param>
+    /// <returns><see langword="true"/> when the runtime reads the send as a command.</returns>
+    /// <exception cref="InvalidFixtureException">The send has an unknown name or an invalid shape.</exception>
     public static bool TryRead(Send send, [NotNullWhen(true)] out Command? command)
     {
         command = null;
 
-        if (!TryReadKeyAndPayload(send.Message, out var key, out var payload))
-        {
-            return false;
-        }
-
-        if (!_byKey.TryGetValue(key, out var reader))
-        {
-            return false;
-        }
-
         try
         {
-            command = reader.Read(payload);
+            command = ProtocolJson.ReadCommand(send.Message.ToJsonString());
+            return true;
+        }
+        catch (NotSupportedException)
+        {
+            return false;
         }
         catch (JsonException error)
         {
             throw new InvalidFixtureException(error.Message, error);
         }
-
-        return true;
     }
 
     /// <summary>Whether a send is the one that opens the run.</summary>
     /// <param name="send">What the session sends.</param>
     /// <returns><see langword="true"/> when the send opens the run.</returns>
-    public static bool IsStart(Send send) =>
-        send.Message is JsonObject message && message.ContainsKey("start");
-
-    // A bare command is a string, such as "next"; a shaped one is an object with a single key and
-    // its payload, such as { "failed": "the database refused" }. Anything else names no command.
-    private static bool TryReadKeyAndPayload(
-        JsonNode message,
-        [NotNullWhen(true)] out string? key,
-        out JsonNode? payload)
-    {
-        payload = null;
-
-        if (message.GetValueKind() == JsonValueKind.String)
-        {
-            key = message.GetValue<string>();
-
-            return true;
-        }
-
-        if (message is JsonObject { Count: 1 } shaped)
-        {
-            key = shaped.First().Key;
-            payload = shaped.First().Value;
-
-            return true;
-        }
-
-        key = null;
-
-        return false;
-    }
+    public static bool IsStart(Send send) => NameOf(send) == "start";
 }
