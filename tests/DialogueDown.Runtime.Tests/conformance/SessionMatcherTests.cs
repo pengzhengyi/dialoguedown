@@ -61,6 +61,19 @@ public sealed class SessionMatcherTests
     }
 
     [Fact]
+    public void AnExplicitStartAtTheEntrySaysTheOpeningLineOnlyOnce()
+    {
+        var outcome = Match(
+            PlayContextFactory.OneLine(),
+            SentCommand("start"),
+            Expected("""{ "said": { "speaker": "Alice", "speech": "Hello." } }"""),
+            SentCommand("next"),
+            Expected("""{ "ended": {} }"""));
+
+        AssertConformed(outcome);
+    }
+
+    [Fact]
     public void AnUnsupportedAnchorStartDoesNotStartTheRunAtItsEntry()
     {
         var op = new SessionOperator(PlayContextFactory.OneLine());
