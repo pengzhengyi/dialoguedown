@@ -47,11 +47,17 @@ public sealed class SessionMatcherTests
     }
 
     [Fact]
-    public void ASendNothingPlaysYetIsNotYetPlayable()
+    public void AnUnsupportedDescribeStopsTheSessionBeforeTheNextExpectation()
     {
-        AssertNotYetPlayable(
-            Match(PlayContextFactory.OneLine(), SentCommand("frobnicate")),
-            "nothing sends frobnicate yet");
+        var op = new SessionOperator(PlayContextFactory.OneLine());
+
+        var outcome = SessionMatcher.Match(op, [
+            SentCommand("describe"),
+            Expected("""{ "said": { "speaker": "Alice", "speech": "Hello." } }"""),
+        ]);
+
+        AssertNotYetPlayable(outcome, "nothing sends describe yet");
+        Assert.Equal(1, op.UnreadEventCount);
     }
 
     [Fact]
