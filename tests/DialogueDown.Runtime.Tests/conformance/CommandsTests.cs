@@ -7,6 +7,12 @@ namespace DialogueDown.Runtime.Tests.Conformance;
 public sealed class CommandsTests
 {
     [Fact]
+    public void TryRead_Start_IsTheStartCommand()
+    {
+        AssertReadableCommand<Start>("\"start\"");
+    }
+
+    [Fact]
     public void TryRead_Next_IsTheNextCommand()
     {
         AssertReadableCommand<Next>("\"next\"");
@@ -27,7 +33,7 @@ public sealed class CommandsTests
     [Fact]
     public void TryRead_FailedWithoutAnExplanation_IsAFixtureBug()
     {
-        Assert.Throws<InvalidFixtureException>(() => Commands.TryRead(Sent("""{ "failed": "" }"""), out _));
+        AssertReadThrows<InvalidFixtureException>("""{ "failed": "" }""");
     }
 
     [Fact]
@@ -39,7 +45,7 @@ public sealed class CommandsTests
     [Fact]
     public void TryRead_ChooseWithANegativePosition_IsAFixtureBug()
     {
-        Assert.Throws<InvalidFixtureException>(() => Commands.TryRead(Sent("""{ "choose": -1 }"""), out _));
+        AssertReadThrows<InvalidFixtureException>("""{ "choose": -1 }""");
     }
 
     [Fact]
@@ -51,14 +57,13 @@ public sealed class CommandsTests
     [Fact]
     public void TryRead_DrawnWrittenAsWords_IsAFixtureBug()
     {
-        Assert.Throws<InvalidFixtureException>(() => Commands.TryRead(Sent("""{ "drawn": "0.7" }"""), out _));
+        AssertReadThrows<InvalidFixtureException>("""{ "drawn": "0.7" }""");
     }
 
     [Fact]
     public void TryRead_ASupplyWithANullAnswer_IsAFixtureBug()
     {
-        Assert.Throws<InvalidFixtureException>(
-            () => Commands.TryRead(Sent("""{ "supply": { "Alice.HasKey": null } }"""), out _));
+        AssertReadThrows<InvalidFixtureException>("""{ "supply": { "Alice.HasKey": null } }""");
     }
 
     [Fact]
@@ -68,29 +73,37 @@ public sealed class CommandsTests
     }
 
     [Fact]
-    public void TryRead_AnUnknownName_AnswersFalse()
+    public void TryRead_AnAnchorStart_IsNotPlayedYet()
     {
-        AssertNotReadable("\"frobnicate\"");
+        AssertNotReadable("""{ "start": "the-inn" }""");
     }
 
     [Fact]
-    public void TryRead_AnUnknownKey_AnswersFalse()
+    public void TryRead_AnUnknownName_IsAFixtureBug()
     {
-        AssertNotReadable("""{ "frobnicate": 1 }""");
+        AssertReadThrows<InvalidFixtureException>("\"frobnicate\"");
+    }
+
+    [Fact]
+    public void TryRead_AnUnknownKey_IsAFixtureBug()
+    {
+        AssertReadThrows<InvalidFixtureException>("""{ "frobnicate": 1 }""");
     }
 
     [Theory]
     [InlineData("""{ "next": true }""")]
     [InlineData("""{ "done": true }""")]
+    [InlineData("""{ "next": null }""")]
+    [InlineData("""{ "done": null }""")]
     public void TryRead_APayloadAfterABareCommand_IsAFixtureBug(string json)
     {
-        Assert.Throws<InvalidFixtureException>(() => Commands.TryRead(Sent(json), out _));
+        AssertReadThrows<InvalidFixtureException>(json);
     }
 
     [Fact]
-    public void TryRead_ANumber_AnswersFalse()
+    public void TryRead_ANumber_IsAFixtureBug()
     {
-        AssertNotReadable("42");
+        AssertReadThrows<InvalidFixtureException>("42");
     }
 
     [Fact]
@@ -114,6 +127,12 @@ public sealed class CommandsTests
     }
 
     [Fact]
+    public void IsStart_ABareStart_OpensTheRun()
+    {
+        Assert.True(Commands.IsStart(SentCommand("start")));
+    }
+
+    [Fact]
     public void IsStart_ASendNamingWhereToBegin_OpensTheRun()
     {
         Assert.True(Commands.IsStart(Sent("""{ "start": {} }""")));
@@ -134,6 +153,12 @@ public sealed class CommandsTests
     private static void AssertNotReadable(string jsonMessage)
     {
         Assert.False(Commands.TryRead(Sent(jsonMessage), out _));
+    }
+
+    private static void AssertReadThrows<TException>(string jsonMessage)
+        where TException : Exception
+    {
+        Assert.Throws<TException>(() => Commands.TryRead(Sent(jsonMessage), out _));
     }
 
     private static void AssertReadableCommand<TCommand>(string jsonCommand)
