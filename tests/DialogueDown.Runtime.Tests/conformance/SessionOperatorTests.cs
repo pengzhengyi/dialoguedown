@@ -72,6 +72,20 @@ public sealed class SessionOperatorTests
     }
 
     [Fact]
+    public void Send_DescribeIsNotYetPlayable_LeavesTheStateAndUnreadLineAlone()
+    {
+        var op = new SessionOperator(PlayContextFactory.OneLine());
+        op.Start();
+        var stateBefore = op.State;
+
+        var outcome = op.SendCommand("describe");
+
+        AssertNotYetPlayable(outcome, "nothing sends describe yet");
+        Assert.Equal(stateBefore, op.State);
+        Assert.Equal("Alice", AssertOnlyEvent<Said>(op).Speaker);
+    }
+
+    [Fact]
     public void Sequence_DrivesTwoLinesToEnd()
     {
         var op = new SessionOperator(PlayContextFactory.TwoLines());
