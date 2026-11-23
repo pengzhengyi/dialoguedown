@@ -7,6 +7,12 @@ namespace DialogueDown.Runtime.Tests.Conformance;
 public sealed class CommandsTests
 {
     [Fact]
+    public void TryRead_Start_IsTheStartCommand()
+    {
+        AssertReadableCommand<Start>("\"start\"");
+    }
+
+    [Fact]
     public void TryRead_Next_IsTheNextCommand()
     {
         AssertReadableCommand<Next>("\"next\"");
@@ -67,29 +73,37 @@ public sealed class CommandsTests
     }
 
     [Fact]
-    public void TryRead_AnUnknownName_AnswersFalse()
+    public void TryRead_AnAnchorStart_IsNotPlayedYet()
     {
-        AssertNotReadable("\"frobnicate\"");
+        AssertNotReadable("""{ "start": "the-inn" }""");
     }
 
     [Fact]
-    public void TryRead_AnUnknownKey_AnswersFalse()
+    public void TryRead_AnUnknownName_IsAFixtureBug()
     {
-        AssertNotReadable("""{ "frobnicate": 1 }""");
+        AssertReadThrows<InvalidFixtureException>("\"frobnicate\"");
+    }
+
+    [Fact]
+    public void TryRead_AnUnknownKey_IsAFixtureBug()
+    {
+        AssertReadThrows<InvalidFixtureException>("""{ "frobnicate": 1 }""");
     }
 
     [Theory]
     [InlineData("""{ "next": true }""")]
     [InlineData("""{ "done": true }""")]
+    [InlineData("""{ "next": null }""")]
+    [InlineData("""{ "done": null }""")]
     public void TryRead_APayloadAfterABareCommand_IsAFixtureBug(string json)
     {
         AssertReadThrows<InvalidFixtureException>(json);
     }
 
     [Fact]
-    public void TryRead_ANumber_AnswersFalse()
+    public void TryRead_ANumber_IsAFixtureBug()
     {
-        AssertNotReadable("42");
+        AssertReadThrows<InvalidFixtureException>("42");
     }
 
     [Fact]
@@ -110,6 +124,12 @@ public sealed class CommandsTests
     public void NameOf_AMessageNamingNoCommand_IsTheMessage()
     {
         Assert.Equal("42", Commands.NameOf(Sent("42")));
+    }
+
+    [Fact]
+    public void IsStart_ABareStart_OpensTheRun()
+    {
+        Assert.True(Commands.IsStart(SentCommand("start")));
     }
 
     [Fact]
