@@ -16,12 +16,6 @@ public sealed class PlayabilityTests
     }
 
     [Fact]
-    public void CanPlay_ASendNoReaderOwns_IsNot()
-    {
-        AssertNotPlayable(Sent("""{ "frobnicate": 0 }"""));
-    }
-
-    [Fact]
     public void CanPlay_AnExpectation_Is()
     {
         // Its claims are checked where they are read, so the entry itself is always takeable.
@@ -36,10 +30,12 @@ public sealed class PlayabilityTests
         AssertNotPlayable(Expected("""{ "invalidated": {} }"""));
     }
 
-    [Fact]
-    public void WhyNotPlayable_OfASendNoReaderOwns_NamesItsCommand()
+    [Theory]
+    [InlineData("\"describe\"", "nothing sends describe yet")]
+    [InlineData("""{ "start": "the-inn" }""", "nothing sends start yet")]
+    public void WhyNotPlayable_OfAnUnsupportedSend_NamesItsCommand(string json, string reason)
     {
-        AssertNotPlayable(Sent("""{ "frobnicate": 0 }"""), "nothing sends frobnicate yet");
+        AssertNotPlayable(Sent(json), reason);
     }
 
     [Fact]
