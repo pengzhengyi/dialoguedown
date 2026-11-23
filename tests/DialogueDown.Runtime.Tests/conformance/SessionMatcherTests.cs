@@ -55,13 +55,14 @@ public sealed class SessionMatcherTests
     }
 
     [Fact]
-    public void ASessionThatBeginsItselfIsNotStartedForIt()
+    public void AnUnsupportedAnchorStartDoesNotStartTheRunAtItsEntry()
     {
         var op = new SessionOperator(PlayContextFactory.OneLine());
 
-        SessionMatcher.Match(op, [Sent("""{ "start": {} }""")]);
+        var outcome = SessionMatcher.Match(op, [Sent("""{ "start": "the-inn" }""")]);
 
-        // Starting it anyway would have queued the opening line before the session asked for it.
+        AssertNotYetPlayable(outcome, "nothing sends start yet");
+        Assert.Equal(PlayState.Initial, op.State);
         Assert.Equal(0, op.UnreadEventCount);
     }
 
