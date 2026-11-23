@@ -59,16 +59,16 @@ public sealed class PlayabilityTests
     }
 
     [Fact]
-    public void WhyNotPlayable_OfASession_NamesEachUnreadSendOnce()
+    public void WhyNotPlayable_OfASession_NamesEachUnsupportedCommandOnce()
     {
         var session = ImmutableArray.Create<SessionEntry>(
             SentCommand("next"),
-            SentCommand("frobnicate"),
-            SentCommand("frobnicate"),
-            Sent("""{ "twiddle": 0 }"""),
-            Sent("""{ "twiddle": 1 }"""));
+            SentCommand("describe"),
+            SentCommand("describe"),
+            Sent("""{ "start": "the-inn" }"""),
+            Sent("""{ "start": "the-gate" }"""));
 
-        AssertNotPlayable(session, "nothing sends frobnicate yet", "nothing sends twiddle yet");
+        AssertNotPlayable(session, "nothing sends describe yet", "nothing sends start yet");
     }
 
     [Fact]
