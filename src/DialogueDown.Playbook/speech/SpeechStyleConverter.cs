@@ -8,11 +8,8 @@ namespace DialogueDown.Playbook.Speech;
 /// </summary>
 /// <remarks>
 /// The names are part of the format contract, so they are written here as literals rather than
-/// derived from the member names — a C# rename must not change what a playbook says. This is
-/// hand-written because the alternative, <c>[JsonStringEnumMemberName]</c>, is a .NET 9 feature
-/// that the net8.0 build could only get from an out-of-band System.Text.Json package. Only a
-/// string is accepted: the schema disallows a number, and a reader is no more lenient than the
-/// schema.
+/// derived from the member names. Only the exact strings are accepted; for example, the reader
+/// accepts <c>"bold"</c> but rejects <c>"Bold"</c> and numeric values.
 /// </remarks>
 internal sealed class SpeechStyleConverter : JsonConverter<SpeechStyle>
 {

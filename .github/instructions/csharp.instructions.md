@@ -151,8 +151,7 @@ Run the affected test class or project. For example:
 dotnet test --project tests/DialogueDown.Runtime.Tests -c Release --filter-class '*RunnerTests' --minimum-expected-tests 1
 ```
 
-Do not select just one target framework for a multi-target project. The VS Code
-tasks `test: project`, `test: filter`, and `test: class` use `--no-build`, so use
+The VS Code tasks `test: project`, `test: filter`, and `test: class` use `--no-build`, so use
 them only if the affected project has already been built with the current edits.
 
 PR CI runs solution-wide formatting, the analyzer-enabled Release build, coverage,

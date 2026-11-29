@@ -120,9 +120,8 @@ dotnet test DialogueDown.sln --configuration Release --no-build --minimum-expect
 
 A short run then fails loudly with exit code 9. The floor is a tripwire, not a target: it sits below
 the suite's size so ordinary test authoring never trips it, while catching both a zero-test run and a
-partial one. A glob such as `--test-modules "tests/*/bin/Release/net10.0/*.Tests.dll"` shows why a
-partial run matters: the multi-targeted test projects produce a `net8.0` module too, and a
-framework-specific glob silently drops it.
+partial one. Run the solution rather than guessing which modules a file glob
+will include.
 
 MTP's own scheduling (`--max-parallel-test-modules`, `--pre-enumerate-theories`, module globs) was
 measured with interleaved rounds, because a straight A-then-B sequence credits the machine's drift
