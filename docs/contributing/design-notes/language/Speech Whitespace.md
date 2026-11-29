@@ -529,11 +529,11 @@ generator has a coverage test that checks it produces every kind it should.
   bulk fix.
 - **Quoting speech.** A quote mark is a visible piece: the preview draws it, and
   it reaches the playbook as text. `Alice: " Hello"` therefore keeps its
-  space, which stands between the mark and the word. A quoting construct that
-  removes the marks so that the host decides how to show them must remove them
-  after this rule, not before. Then `Alice: " Hello"` and `Alice: "   Hello"`
-  both begin with one space. Removed first, the space would stand before the first
-  visible piece, and rule 3 of D3 would remove it.
+  space, which stands between the mark and the word.
+  [Quoted Speech](Quoted%20Speech.md) designs a quoting construct that removes the
+  marks after this rule, so that `Alice: " Hello"` and `Alice: "   Hello"` both
+  begin with one space and `Alice: "Hello "` ends with one. Removed first, the space
+  would stand before the first visible piece, and rule 3 of D3 would remove it.
 - **A query's answer.** A query answered with spaces, or with nothing, can leave
   spacing during a playthrough. Normalizing filled speech belongs to the runtime
   and is not designed here.

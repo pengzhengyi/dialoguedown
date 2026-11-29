@@ -54,6 +54,8 @@
     href: language/Symbol Escape.md
   - name: Speech Whitespace
     href: language/Speech Whitespace.md
+  - name: Quoted Speech
+    href: language/Quoted Speech.md
   - name: Block Controls
     href: language/Block Controls.md
   - name: Control Line

@@ -269,14 +269,14 @@ error-code reference offer `\=>` as the deliberate spelling.
 
 ## Alternatives not chosen
 
-| Alternative | Why not |
-| --- | --- |
-| A DialogueDown-specific escape marker | A second convention for the same job; Markdown already owns the backslash. |
+| Alternative                                              | Why not                                                                                                         |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| A DialogueDown-specific escape marker                    | A second convention for the same job; Markdown already owns the backslash.                                      |
 | Code span as the literal escape (Harlowe-style verbatim) | Code spans are game calls; making a bad call silently literal would silence `DLG1102` and render prose as code. |
-| Doubling the sigil (Ren'Py-style) | `##` is already the reserved-tag prefix; `==>` is ambiguous. |
-| HTML entities (`&#35;`, `&#61;`) | Not writer-facing, and the front end keeps entities as source text rather than decoding them. |
-| Carrying the escape to desugar | More model state for no benefit once the tokenizer writes the sigil as text. |
-| Demoting `DLG1113` by configuration | Silences the evidence instead of expressing intent; the requirement is a writer spelling, not a quieter report. |
+| Doubling the sigil (Ren'Py-style)                        | `##` is already the reserved-tag prefix; `==>` is ambiguous.                                                    |
+| HTML entities (`&#35;`, `&#61;`)                         | Not writer-facing; an entity decodes to its own text, so `&#35;` writes a lone `#` rather than an escape.       |
+| Carrying the escape to desugar                           | More model state for no benefit once the tokenizer writes the sigil as text.                                    |
+| Demoting `DLG1113` by configuration                      | Silences the evidence instead of expressing intent; the requirement is a writer spelling, not a quieter report. |
 
 ## Open questions and deferred work
 

@@ -215,7 +215,9 @@ what the context admits (`Supports`) and whether `=>` is a jump (`SupportsJumps`
 `InlineLeafTokenizer` builds `Repeated(Or(text, tag, jump)).ConsumeAll()` from the
 allowed leaves, dropping `jump` where jumps are off. It honors the
 `TextInline` escape flag, so `\#word` and `\=>` never become a `Tag` or a
-`JumpIndicator` (see [Symbol Escape](../language/Symbol%20Escape.md)).
+`JumpIndicator` (see [Symbol Escape](../language/Symbol%20Escape.md)). A speech's own enclosing quotes are the language's other
+enclosing rule, stripped in `LineBuilder` on what remains after the leading readers
+and before the fragments are built; see [Quoted Speech](../language/Quoted%20Speech.md).
 
 ### D8 — Parsers produce data; builders produce nodes and diagnostics
 
@@ -257,6 +259,7 @@ a `ScriptDocument`. The transpiler reports `DLG1101`, `DLG1102`, `DLG1104`,
 | `=>` not followed by a link | Emitted as `JumpIndicator`; desugar degrades it and reports `DLG1113`. |
 | Whitespace between `=>` and its link | Kept as `Text`; folded into the `Jump` by desugar. |
 | Literal `#word` | A `Tag`, unless escaped (`\#word`). |
+| Fully quoted speech (`Alice: "Hi"`) | The pair is a delimiter: `LineBuilder` strips it, and the speech is `Hi` (see [Quoted Speech](../language/Quoted%20Speech.md)). |
 | Empty emphasis (`****`) | Markdig leaves it as text, so `StyledText` is never empty. |
 | Content before the first heading | Part of the document body. |
 | Deeply nested choices | Represented faithfully; `DLG3002` advises past level 3. |

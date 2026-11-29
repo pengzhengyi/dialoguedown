@@ -148,6 +148,7 @@ first, since a construct threads through them.
 | [Unquoted Keys](./language/Unquoted%20Keys.md) | Let a condition (`` `IsAngry?` ``) and a key weight (`` `Luck%` ``) drop the quotes around their key, keeping quotes as the escape | Implemented |
 | [Symbol Escape](./language/Symbol%20Escape.md) | One literal-punctuation rule: a backslash escapes the next character, so `#word` and `=>` are written as prose | Implemented |
 | [Speech Whitespace](./language/Speech%20Whitespace.md) | Spaces typed together reach the playbook as one, as a Markdown preview shows them; a command or tag takes no room; `DLG1116` notes where extra spaces collapse | Implemented |
+| [Quoted Speech](./language/Quoted%20Speech.md) | An enclosing `"` pair bounds a line's speech and is removed: quotes as a delimiter, a literal quote escaped, and the leading-space idiom stated for the reason it works | Proposed |
 | [Block Controls](./language/Block%20Controls.md) | Connected blockquotes that group mutually-exclusive `if`/`elseif`/`else` branch bodies | Implemented |
 | [Control Line](./language/Control%20Line.md) | An effect-only line (a bare jump or a silent command) with no speaker, so an effect is never attributed to the default speaker | Implemented |
 | [Game Calls in Labels](./language/Game%20Calls%20in%20Labels.md) | Which game calls a link label, alt text, or menu option may hold: a query is filled like one in speech, a command or condition is reported | Implemented |
