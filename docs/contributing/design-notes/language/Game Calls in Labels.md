@@ -51,7 +51,9 @@ Out of scope, and each designed separately:
 - **A game call in a scene heading.** A heading is never shown to a player, so it
   needs its own rule rather than this one.
 - **A linked image** (`[![alt](a.png)](#x)`). The image inside a link is still
-  restored to its Markdown text, along with any query in its alt text.
+  restored to its Markdown text, along with any query in its alt text. The
+  [proposed label-context change](../core/Markdown%20to%20Dialogue%20AST%20Transpiler.md#proposed-linked-images)
+  preserves that image without broadening what an image's own alt text admits.
 - **Offering a menu.** [Offering a Choice](../runtime/Offering%20a%20Choice.md)
   owns how the runner shows an option's label: it asks for the label's queries
   when it reaches the menu, and offers the label with its commands left out. An

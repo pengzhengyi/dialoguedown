@@ -6,6 +6,8 @@
 > [Markdown AST](./Markdown%20Front-End.md) into the Dialogue AST — lines, speakers,
 > speech fragments, game calls, tags, conditions, choices, and control blocks —
 > using only local, syntax-directed recognition.
+> The [linked-image change](#proposed-linked-images) below is **proposed**, not
+> implemented.
 
 ## Table of contents
 
@@ -15,6 +17,7 @@
 - [The Dialogue AST](#the-dialogue-ast)
 - [Markdown AST to Dialogue AST mapping](#markdown-ast-to-dialogue-ast-mapping)
 - [Key design decisions](#key-design-decisions)
+  - [Proposed: linked images](#proposed-linked-images)
 - [Error and boundary cases](#error-and-boundary-cases)
 - [Testability](#testability)
 
@@ -216,6 +219,94 @@ what the context admits (`Supports`) and whether `=>` is a jump (`SupportsJumps`
 allowed leaves, dropping `jump` where jumps are off. It honors the
 `TextInline` escape flag, so `\#word` and `\=>` never become a `Tag` or a
 `JumpIndicator` (see [Symbol Escape](../language/Symbol%20Escape.md)).
+
+#### Proposed: linked images
+
+**Goal.** Preserve an image written inside a speech link or a jump label.
+The current label policy restores that image to Markdown text, so
+the player receives `![map](map.png)` instead of an image fragment.
+
+| Written | Proposed result |
+| --- | --- |
+| `Alice: See [![map](map.png) the map](#gate).` | A `Link` to `#gate` whose label holds an `Image` and the following text. |
+| `- => [![The red door](red.png)](#red-room)` | An option and a divert whose labels both hold the image. |
+| `Alice: [**![map](map.png)**](#gate)` | The image stays inside the styled label. |
+| `Alice: [![map #size=small](map.png)](#gate)` | The tag stays in the image's alt fragments. |
+
+These are excerpts; the jump's destination must be defined as usual. The fix
+preserves structure, not a particular host's rendering: a visual host may draw
+the image, while a plain-text host reads its alt text.
+
+**Two label contexts, one walker.** Give `LabelInlinePolicy` an opt-in setting
+for images, disabled by default. `InlineBuilder` receives two `IInlinePolicy`
+instances: one for link labels and one for image alt text.
+`ScriptTranspilerFactory` already creates separate builders for speech and
+headings. Enable images in the speech builder's link-label policy only; keep
+them disabled in both builders' alt-text policies and the heading builder's
+link-label policy. The test builder factory mirrors this configuration. This
+shares the fallback logic without adding another recursive walker or a new AST
+kind.
+
+| Boundary | Policy to use |
+| --- | --- |
+| Enter a link's label in speech or a jump | Admit text, emphasis, code spans, and images; `=>` stays text. |
+| Enter a link's label in a heading | Keep the current policy: text, emphasis, and code spans; images retain their literal fallback. |
+| Enter an image's alt text | Admit text, emphasis, and code spans; links and nested images retain their literal fallback. |
+| Enter emphasis | Keep the enclosing policy, so styling does not change which elements are allowed. |
+
+An image admitted by the link-label policy goes through the existing
+`ImageInline` case. That case switches to the alt-text policy for its children.
+Merely allowing images in the single shared policy would also allow nested
+image fragments inside alt text, which is outside this change.
+
+**Heading compatibility.** Heading titles, generated anchors, and diagnostics
+keep their current behavior. For example, `# [![map](map.png)](#x)` keeps the
+anchor `mapmappng`, derived from its literal image text. Preserving an image
+fragment there would instead derive `map` from its alt text and break existing
+jumps to `#mapmappng`. The speech-only configuration avoids that change.
+
+**Calls, spans, and emission.** The image keeps its source path and span; its
+alt fragments keep their own spans, tags, and escape behavior. Code spans in
+the newly admitted image's alt text follow
+[Game Calls in Labels](../language/Game%20Calls%20in%20Labels.md): queries are
+preserved, commands report `DLG1103`, conditions report `DLG1106`, and malformed
+calls report `DLG1102`. These cases need tests because flattening the image
+currently hides its nested calls from those rules.
+
+`SpeechMapping` already maps links and images recursively. `SpeechTemplate`
+finds and fills queries in their labels and alt text, and `SpeechText` reads an
+image as its alt text. No new playbook fields or driver behavior are needed.
+The fix must preserve this structure in both an inline link and a menu option's
+label, rather than only in the transpiler's output.
+
+**Acceptance checklist.**
+
+- [ ] A linked image in speech or a jump label, including one inside emphasis,
+      reaches the Dialogue AST with its path, alt fragments, and source spans
+      intact.
+- [ ] Compiling an inline linked image produces a `LinkFragment` containing an
+      `ImageFragment`; compiling an image-only jump option preserves the image
+      in both the option and divert labels.
+- [ ] Tags and queries in a linked image's alt text stay structured. Plain-text
+      reading uses the alt text, and query filling reaches it.
+- [ ] Commands, conditions, and malformed calls inside that alt text report the
+      existing diagnostics at the code span.
+- [ ] An image inside alt text retains its current literal fallback, including
+      when the outer image is linked. Soft breaks, nested links, and escaped
+      punctuation keep their existing behavior.
+- [ ] A linked image in a heading keeps its title structure and generated
+      anchor; a jump to that anchor still resolves. Calls inside the image
+      retain their current literal fallback.
+- [ ] The guide's Images section gains a linked-image example. The policy
+      tables here and the directly affected claims in Game Calls in Labels
+      describe the implemented distinction, with no proposed-status callout.
+
+**Validation and limits.** Start with failing cases in `InlineBuilderTests`
+and `LabelInlinePolicyTests`, then test real source through compilation and
+inspect playbook structure. Use an existing sample image to review the rendered
+report; do not add asset downloads or change file-hosting permissions. This
+change does not address game calls in headings, styled jumps, quoting, or
+query timing in menu options, and does not depend on an unfinished driver.
 
 ### D8 — Parsers produce data; builders produce nodes and diagnostics
 
