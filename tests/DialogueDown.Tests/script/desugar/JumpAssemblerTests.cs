@@ -59,6 +59,18 @@ public sealed class JumpAssemblerTests
     }
 
     [Fact]
+    public void Jump_KeepsItsLinksLabelSpan()
+    {
+        // => [go](#play): the label's text starts at 4
+        var labelSpan = new SourceSpan(4, 2);
+        var link = Link("#play", Text("go")) with { LabelSpan = labelSpan };
+
+        var jump = AssertJump(Assert.Single(Assemble([JumpIndicator(), link])), "#play");
+
+        Assert.Equal(labelSpan, jump.LabelSpan);
+    }
+
+    [Fact]
     public void BareLink_WithoutAnIndicator_IsUntouched()
     {
         var link = Link("#play", Text("go"));
@@ -220,6 +232,74 @@ public sealed class JumpAssemblerTests
         Assert.Equal(
             indicator.Span,
             AssertReported(_diagnostics.Diagnostics, DiagnosticCatalog.DanglingJumpArrow).Span);
+    }
+
+    [Fact]
+    public void ArrowBeforeAStyledLink_ReportsAStyledJumpFromTheArrowThroughTheStyling()
+    {
+        // => **[go](#play)** — the writer styled the link instead of its label.
+        var indicator = JumpIndicator() with { Span = new SourceSpan(0, 2) };
+        var styling = StyledText(SpeechStyle.Bold, Link("#play", Text("go"))) with { Span = new SourceSpan(3, 15) };
+
+        Assemble([indicator, Text(" "), styling]);
+
+        var diagnostic = Assert.Single(_diagnostics.Diagnostics);
+        Assert.Equal(DiagnosticCatalog.StyledJump, diagnostic.Descriptor);
+        Assert.Equal(new SourceSpan(0, 18), diagnostic.Span);
+    }
+
+    [Fact]
+    public void ArrowBeforeALinkInTwoLayersOfStyling_ReportsAStyledJump()
+    {
+        // => ***[go](#play)***
+        Assemble(
+        [
+            JumpIndicator(),
+            Text(" "),
+            StyledText(SpeechStyle.Italic, StyledText(SpeechStyle.Bold, Link("#play", Text("go")))),
+        ]);
+
+        AssertReported(_diagnostics.Diagnostics, DiagnosticCatalog.StyledJump);
+    }
+
+    [Fact]
+    public void ArrowBeforeAStyledLink_LeavesTheArrowAsTextAndTheStylingInPlace()
+    {
+        var styled = StyledText(SpeechStyle.Bold, Link("#play", Text("go")));
+
+        var result = Assemble([JumpIndicator(), Text(" "), styled]);
+
+        Assert.Collection(
+            result,
+            first => AssertText(first, "=>"),
+            second => AssertText(second, " "),
+            third => Assert.Same(styled, third));
+    }
+
+    [Fact]
+    public void ArrowBeforeStylingThatAlsoHoldsWords_ReportsADanglingArrow()
+    {
+        // => **[go](#play) now** — the styling is around more than the link, so it is not a
+        // styled link, and the arrow has nothing to jump to.
+        Assemble(
+        [
+            JumpIndicator(),
+            Text(" "),
+            StyledText(SpeechStyle.Bold, Link("#play", Text("go")), Text(" now")),
+        ]);
+
+        AssertReported(_diagnostics.Diagnostics, DiagnosticCatalog.DanglingJumpArrow);
+        AssertNotReported(_diagnostics.Diagnostics, DiagnosticCatalog.StyledJump);
+    }
+
+    [Fact]
+    public void ArrowBeforeStyledWords_ReportsADanglingArrow()
+    {
+        // => **go**
+        Assemble([JumpIndicator(), Text(" "), StyledText(SpeechStyle.Bold, Text("go"))]);
+
+        AssertReported(_diagnostics.Diagnostics, DiagnosticCatalog.DanglingJumpArrow);
+        AssertNotReported(_diagnostics.Diagnostics, DiagnosticCatalog.StyledJump);
     }
 
     [Fact]

@@ -31,10 +31,14 @@ namespace DialogueDown.Markdown;
 /// </summary>
 internal sealed class MarkdigToMarkdownAstConverter
 {
+    private readonly string _source;
     private readonly MarkdigUnmodeledNodeHandler _unmodeled;
 
-    public MarkdigToMarkdownAstConverter(MarkdigUnmodeledNodeHandler unmodeled) =>
+    public MarkdigToMarkdownAstConverter(string source, MarkdigUnmodeledNodeHandler unmodeled)
+    {
+        _source = source;
         _unmodeled = unmodeled;
+    }
 
     public MarkdownDocument Convert(MarkdigDocument document) => new(ConvertBlocks(document));
 
@@ -158,7 +162,7 @@ internal sealed class MarkdigToMarkdownAstConverter
 
     private LinkInline ConvertLink(MarkdigLinkInline link) =>
         // A parsed inline link always has a URL (empty string when omitted), never null.
-        new(link.Url!, ConvertInlines(link), ConvertSpan(link.Span));
+        new(link.Url!, ConvertInlines(link), ConvertSpan(link.Span), MarkdigLinkLabel.SpanOf(_source, link));
 
     private EmphasisInline ConvertEmphasis(MarkdigEmphasisInline emphasis) =>
         new(EmphasisKindFor(emphasis), ConvertInlines(emphasis), ConvertSpan(emphasis.Span));

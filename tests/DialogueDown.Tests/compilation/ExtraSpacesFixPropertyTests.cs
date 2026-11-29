@@ -45,14 +45,9 @@ public sealed class ExtraSpacesFixPropertyTests
         [.. Pipeline.Compile(source).Diagnostics.Where(
             diagnostic => diagnostic.Descriptor == DiagnosticCatalog.ExtraSpaces)];
 
-    // The source with each note's preferred fix applied, from the end so the spans still to apply
-    // stay where they are.
+    // The source with each note's preferred fix applied.
     private static string WithEveryFix(string source) =>
-        Notes(source)
-            .SelectMany(note => note.Fixes[0].Edits)
-            .OrderByDescending(edit => edit.Span.Start)
-            .Aggregate(source, (text, edit) =>
-                string.Concat(text[..edit.Span.Start], edit.NewText, text[edit.Span.End..]));
+        SourceText.WithFixes(source, Notes(source).Select(note => note.Fixes[0]));
 
     // Each speech list the playbook carries, in node order, as its plain text and then the
     // commands, tags, images, and queries within it.

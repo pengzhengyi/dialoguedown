@@ -83,8 +83,9 @@ internal abstract class DialogueAstRewriter
         StyledText styled => new StyledText(
             styled.Style, RewriteFragments(styled.Children), styled.Span),
         Image image => new Image(image.Source, RewriteFragments(image.Alt), image.Span),
-        Link link => new Link(link.Target, RewriteFragments(link.Label), link.Span),
-        Jump jump => new Jump(jump.Target, RewriteFragments(jump.Label), jump.Span, jump.Condition),
+        Link link => new Link(link.Target, RewriteFragments(link.Label), link.Span, link.LabelSpan),
+        Jump jump => new Jump(
+            jump.Target, RewriteFragments(jump.Label), jump.Span, jump.LabelSpan, jump.Condition),
         Tag tag => RewriteTag(tag),
         _ => fragment,
     };

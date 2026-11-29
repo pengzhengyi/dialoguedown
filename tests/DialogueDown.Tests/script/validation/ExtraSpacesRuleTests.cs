@@ -86,7 +86,7 @@ public sealed class ExtraSpacesRuleTests
         var fix = AssertPreferredFix(Source);
 
         Assert.Equal("Use one space", fix.Title);
-        Assert.Equal("Alice: a b", Applied(Source, fix));
+        AssertFixesTo(Source, fix, "Alice: a b");
     }
 
     [Fact]
@@ -96,7 +96,7 @@ public sealed class ExtraSpacesRuleTests
 
         var fix = AssertPreferredFix(Source);
 
-        Assert.Equal("Alice: a b", Applied(Source, fix));
+        AssertFixesTo(Source, fix, "Alice: a b");
     }
 
     [Fact]
@@ -151,19 +151,14 @@ public sealed class ExtraSpacesRuleTests
         Assert.Equal(spacings.Select(spacing => SpanOf(source, spacing)), notes.Select(note => note.Span));
     }
 
-    // Asserts the source gets one note, and returns the fix it offers first.
+    // Asserts the source gets one note, and returns the fix it offers first after asserting that
+    // fix is one edit.
     private static DiagnosticFix AssertPreferredFix(string source)
     {
         var fixes = AssertReported(Check(source), DiagnosticCatalog.ExtraSpaces).Fixes;
         Assert.NotEmpty(fixes);
+        Assert.Single(fixes[0].Edits);
         return fixes[0];
-    }
-
-    // The source with the fix applied, after asserting the fix is one edit.
-    private static string Applied(string source, DiagnosticFix fix)
-    {
-        var edit = Assert.Single(fix.Edits);
-        return string.Concat(source[..edit.Span.Start], edit.NewText, source[edit.Span.End..]);
     }
 
     // The span of the first place the spacing is written in the source.

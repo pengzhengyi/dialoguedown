@@ -1,3 +1,4 @@
+using DialogueDown.Common;
 using DialogueDown.Script.Ast;
 using DialogueDown.Tests.Support;
 using static DialogueDown.Tests.Support.DialogueAstAssert;
@@ -18,6 +19,22 @@ public sealed class DialogueAstRewriterTests
         AssertSingleText(AssertImage(line.Speech[3], "p.png").Alt, "alt");
         AssertSingleText(AssertJump(line.Speech[4], "#y").Label, "jump");
         AssertCustomTag(line.Speech[5], "aside");
+    }
+
+    [Fact]
+    public void Identity_PreservesLinkAndJumpLabelSpans()
+    {
+        // [link](#x) => [jump](#y)
+        var linkLabelSpan = new SourceSpan(1, 4);
+        var jumpLabelSpan = new SourceSpan(15, 4);
+        var document = Document(Line(
+            Link("#x", Text("link")) with { LabelSpan = linkLabelSpan },
+            Jump("#y", Text("jump")) with { LabelSpan = jumpLabelSpan }));
+
+        var line = AssertSingleLine(new IdentityRewriter().Rewrite(document).Body);
+
+        Assert.Equal(linkLabelSpan, AssertLink(line.Speech[0], "#x").LabelSpan);
+        Assert.Equal(jumpLabelSpan, AssertJump(line.Speech[1], "#y").LabelSpan);
     }
 
     [Fact]

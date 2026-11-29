@@ -34,6 +34,14 @@ internal static class DiagnosticsAssert
         Assert.DoesNotContain(diagnostics, diagnostic => diagnostic.Descriptor.Code == descriptor.Code);
 
     /// <summary>
+    /// Asserts that applying <paramref name="fix"/> to <paramref name="source"/> gives
+    /// <paramref name="fixedSource"/>: <c>Alice: **=&gt; [Go](#m)**</c> with the styled-jump fix
+    /// gives <c>Alice: =&gt; [**Go**](#m)</c>.
+    /// </summary>
+    public static void AssertFixesTo(string source, DiagnosticFix fix, string fixedSource) =>
+        Assert.Equal(fixedSource, SourceText.WithFix(source, fix));
+
+    /// <summary>
     /// Asserts exactly one located diagnostic matching <paramref name="descriptor"/> is in the
     /// view, optionally checking its <paramref name="severity"/> and <paramref name="start"/>
     /// position, and returns it so a test can assert further (e.g. on its message).

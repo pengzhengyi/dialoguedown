@@ -10,15 +10,24 @@ namespace DialogueDown.Script.Ast;
 /// </summary>
 internal sealed record Link : InlineFragment
 {
-    public Link(string target, IReadOnlyList<InlineFragment> label, SourceSpan span)
+    public Link(
+        string target, IReadOnlyList<InlineFragment> label, SourceSpan span, SourceSpan? labelSpan)
         : base(span)
     {
         ArgumentNullException.ThrowIfNull(target);
         Target = target;
         Label = label;
+        LabelSpan = labelSpan;
     }
 
     public string Target { get; }
 
     public IReadOnlyList<InlineFragment> Label { get; }
+
+    /// <summary>
+    /// Where the label's text sits between the brackets, without whitespace at its edges:
+    /// <c>Go</c> in <c>[ Go ](#m)</c>. It is <see langword="null"/> for a reference link such as
+    /// <c>[Go][ref]</c>.
+    /// </summary>
+    public SourceSpan? LabelSpan { get; init; }
 }

@@ -38,18 +38,24 @@ internal static class DialogueAstFactory
     public static CustomCommand CustomCommand(string name, params string[] args) =>
         new(name, args, SourceSpanFactory.Span());
 
+    // A jump or link built here is an inline link, so it has a label span; a reference link,
+    // which has none, sets LabelSpan to null with a with expression.
     public static Jump Jump(string target, params InlineFragment[] label) =>
-        new(target, label, SourceSpanFactory.Span());
+        new(target, label, SourceSpanFactory.Span(), labelSpan: SourceSpanFactory.Span());
 
     public static Jump ConditionalJump(Condition condition, string target, params InlineFragment[] label) =>
-        new(target, label, SourceSpanFactory.Span(), condition);
+        new(target, label, SourceSpanFactory.Span(), labelSpan: SourceSpanFactory.Span(), condition);
 
     public static JumpIndicator JumpIndicator() => new(SourceSpanFactory.Span());
 
     public static Condition Condition(string key) => new(key, SourceSpanFactory.Span());
 
     public static Link Link(string target, params InlineFragment[] label) =>
-        new(target, label.Length == 0 ? [Text("label")] : label, SourceSpanFactory.Span());
+        new(
+            target,
+            label.Length == 0 ? [Text("label")] : label,
+            SourceSpanFactory.Span(),
+            labelSpan: SourceSpanFactory.Span());
 
     public static LineBreak LineBreak() => new(SourceSpanFactory.Span());
 

@@ -269,10 +269,11 @@ public sealed class MarkdownAstProjectionTests
                     new CodeSpanInline("now", span),
                     new EmphasisInline(EmphasisKind.Bold, [new TextInline(" fast", span)], span),
                     new LineBreak(false, span),
-                    new LinkInline("#inner", [new TextInline("there", span)], span),
+                    new LinkInline("#inner", [new TextInline("there", span)], span, LabelSpan: span),
                     new ImageInline("map.png", [new TextInline("map", span)], span),
                 ],
-                new SourceSpan(0, 48)));
+                new SourceSpan(0, 48),
+                LabelSpan: span));
 
         // Text, then the code span's content, the emphasized text, the break as a space, and the
         // nested link's and image's own text.

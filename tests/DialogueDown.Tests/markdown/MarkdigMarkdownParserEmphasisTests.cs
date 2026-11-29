@@ -11,7 +11,7 @@ public sealed class MarkdigMarkdownParserEmphasisTests : MarkdigMarkdownParserTe
     [InlineData("_word_")]
     public void Parse_SingleDelimiter_ProducesItalic(string source)
     {
-        var emphasis = SingleEmphasis(source);
+        var emphasis = ParseSingleInline<EmphasisInline>(source);
 
         Assert.Equal(EmphasisKind.Italic, emphasis.Kind);
         AssertSingleText(emphasis.Children, "word");
@@ -22,7 +22,7 @@ public sealed class MarkdigMarkdownParserEmphasisTests : MarkdigMarkdownParserTe
     [InlineData("__word__")]
     public void Parse_DoubleDelimiter_ProducesBold(string source)
     {
-        var emphasis = SingleEmphasis(source);
+        var emphasis = ParseSingleInline<EmphasisInline>(source);
 
         Assert.Equal(EmphasisKind.Bold, emphasis.Kind);
         AssertSingleText(emphasis.Children, "word");
@@ -31,7 +31,7 @@ public sealed class MarkdigMarkdownParserEmphasisTests : MarkdigMarkdownParserTe
     [Fact]
     public void Parse_DoubleTilde_ProducesStrikethrough()
     {
-        var emphasis = SingleEmphasis("~~word~~");
+        var emphasis = ParseSingleInline<EmphasisInline>("~~word~~");
 
         Assert.Equal(EmphasisKind.Strikethrough, emphasis.Kind);
         AssertSingleText(emphasis.Children, "word");
@@ -51,24 +51,45 @@ public sealed class MarkdigMarkdownParserEmphasisTests : MarkdigMarkdownParserTe
     public void Parse_BoldItalic_NestsEmphasis()
     {
         // ***x*** is italic wrapping bold in Markdig, so nesting covers bold-italic.
-        var document = Parse("***word***");
+        var outer = ParseSingleInline<EmphasisInline>("***word***");
 
-        var paragraph = AssertSingleBlock<Paragraph>(document);
-        var outer = AssertSingleInline<EmphasisInline>(paragraph.Inlines);
         Assert.Equal(EmphasisKind.Italic, outer.Kind);
         var inner = AssertSingleInline<EmphasisInline>(outer.Children);
         Assert.Equal(EmphasisKind.Bold, inner.Kind);
         AssertSingleText(inner.Children, "word");
     }
 
+    [Theory]
+    [InlineData("*word*")]
+    [InlineData("_word_")]
+    [InlineData("**word**")]
+    [InlineData("__word__")]
+    [InlineData("~~word~~")]
+    public void Parse_Emphasis_SpanCoversItsDelimiters(string source)
+    {
+        var emphasis = ParseSingleInline<EmphasisInline>(source);
+
+        Assert.Equal(source, SourceText.At(source, emphasis.Span));
+    }
+
+    [Fact]
+    public void Parse_BoldItalic_EachLayerSpansItsOwnDelimiters()
+    {
+        const string Source = "***word***";
+
+        var outer = ParseSingleInline<EmphasisInline>(Source);
+
+        var inner = AssertSingleInline<EmphasisInline>(outer.Children);
+        Assert.Equal("***word***", SourceText.At(Source, outer.Span)); // italic: the outermost *
+        Assert.Equal("**word**", SourceText.At(Source, inner.Span)); // bold: the two inside it
+    }
+
     [Fact]
     public void Parse_CodeSpanInsideBold_StaysParsed()
     {
         // A query (code span) inside bold keeps its structure, not frozen as text.
-        var document = Parse("**Hello `\"X.Name\"`!**");
+        var bold = ParseSingleInline<EmphasisInline>("**Hello `\"X.Name\"`!**");
 
-        var paragraph = AssertSingleBlock<Paragraph>(document);
-        var bold = AssertSingleInline<EmphasisInline>(paragraph.Inlines);
         Assert.Equal(EmphasisKind.Bold, bold.Kind);
         Assert.Collection(
             bold.Children,
@@ -81,10 +102,8 @@ public sealed class MarkdigMarkdownParserEmphasisTests : MarkdigMarkdownParserTe
     public void Parse_LinkInsideEmphasis_StaysParsed()
     {
         // A jump (link) inside emphasis keeps its target and label.
-        var document = Parse("*go [here](#x)*");
+        var emphasis = ParseSingleInline<EmphasisInline>("*go [here](#x)*");
 
-        var paragraph = AssertSingleBlock<Paragraph>(document);
-        var emphasis = AssertSingleInline<EmphasisInline>(paragraph.Inlines);
         Assert.Collection(
             emphasis.Children,
             inline => AssertText(inline, "go "),
@@ -127,11 +146,5 @@ public sealed class MarkdigMarkdownParserEmphasisTests : MarkdigMarkdownParserTe
 
         var paragraph = AssertSingleBlock<Paragraph>(document);
         AssertAllText(paragraph.Inlines, expected);
-    }
-
-    private EmphasisInline SingleEmphasis(string source)
-    {
-        var paragraph = AssertSingleBlock<Paragraph>(Parse(source));
-        return AssertSingleInline<EmphasisInline>(paragraph.Inlines);
     }
 }

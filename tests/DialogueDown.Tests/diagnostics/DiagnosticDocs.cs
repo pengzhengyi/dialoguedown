@@ -382,6 +382,35 @@ internal static class DiagnosticDocs
                     """,
                     ["Alice: The road was long."]))),
         new(
+            DiagnosticCatalog.StyledJump,
+            "Emphasis styles words, and a jump is not words: it is where the dialogue goes next, "
+            + "so styling around `=>` or around the link after it has nothing to apply to. To make "
+            + "a choice option or a jump's words bold or italic, put the styling inside the "
+            + "brackets, around the label.",
+            new(
+                """
+                # Gate
+                Alice: Where to?
+
+                - **=> [Go to the market](#market)**
+                - => [Stay](#gate)
+
+                # Market
+                Bob: Welcome.
+                """,
+                """
+                # Gate
+                Alice: Where to?
+
+                - => [**Go to the market**](#market)
+                - => [Stay](#gate)
+
+                # Market
+                Bob: Welcome.
+                """,
+                ["**=> [Go to the market](#market)**"],
+                ["=> [**Go to the market**](#market)"])),
+        new(
             DiagnosticCatalog.ExtraSpaces,
             "A Markdown preview shows spaces typed together as one, and so does the game: where two "
             + "or more spaces, tabs, or encoded line breaks stand together in text the player reads, "
