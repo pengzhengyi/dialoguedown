@@ -57,7 +57,11 @@ internal sealed class LineBuilder(SpeakerBuilder speakerBuilder, InlineBuilder i
                 StyledSpeakerPrefixDetector.Report(_remaining, diagnostics);
             }
 
-            return new Line(speaker, inlineBuilder.Build(_remaining, diagnostics), _span, condition);
+            return new Line(
+                speaker,
+                inlineBuilder.Build(SpeechQuoting.Strip(_remaining), diagnostics),
+                _span,
+                condition);
         }
 
         // Whether the content begins with the jump indicator `=>` (still raw text at this stage,

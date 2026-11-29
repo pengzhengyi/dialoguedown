@@ -259,6 +259,96 @@ public sealed class LineBuilderTests
         Assert.Equal(8, line.Span.End);
     }
 
+    [Fact]
+    public void AQuotedSpeech_SaysWhatIsBetweenTheQuotes()
+    {
+        var line = Build([Text("Alice: \"Hi\"")]);
+
+        AssertSpeakerNameReference(line.Speaker!, "Alice");
+        AssertSpeechText(line, "Hi");
+    }
+
+    [Fact]
+    public void AQuotedSpeech_KeepsTheLeadingSpace()
+    {
+        var line = Build([Text("Alice: \" Hello\"")]);
+
+        AssertSpeechText(line, " Hello");
+    }
+
+    [Fact]
+    public void AQuotedSpeech_KeepsAnEscapedSigilLiteral()
+    {
+        // `Alice: "\#tag"` as the front end splits it: the escape starts a flagged run whose raw
+        // span holds the backslash its content starts past.
+        var line = Build(
+            [
+                Text("Alice: \""),
+                TextEscaped("#tag\"", Span(0, 6)),
+            ]);
+
+        AssertSpeechText(line, "#tag");
+    }
+
+    [Fact]
+    public void AQuotedSpeech_AfterACondition_KeepsTheLeadingSpace()
+    {
+        var line = Build(
+            [CodeSpan("Ready?"), Text("\" Hello\"", Span(0, 8))]);
+
+        AssertSpeechText(line, " Hello");
+    }
+
+    [Fact]
+    public void AQuotedStyledPrefix_StaysSilent()
+    {
+        // The detector runs before the strip, so it still sees the quote as the line's head.
+        var diagnostics = new DiagnosticBag();
+        var line = _builder.Build(
+            [
+                Text("\""),
+                Emphasis(EmphasisKind.Italic, Text("Alice")),
+                Text(": Hi\""),
+            ],
+            diagnostics);
+
+        Assert.Empty(diagnostics.Diagnostics);
+        Assert.Null(line.Speaker);
+    }
+
+    [Fact]
+    public void AValuedTagInsideThePair_DoesNotSurvive()
+    {
+        // The escaped quotes split the value across inlines and no tag comes back, which the
+        // design note records: a valued tag belongs outside the pair.
+        var line = Build(
+            [
+                Text("Dave: \"Hi #mood="),
+                TextEscaped("\"", Span(0, 2)),
+                Text("x"),
+                TextEscaped("\"", Span(0, 2)),
+                Text("\""),
+            ]);
+
+        Assert.DoesNotContain(line.Speech, fragment => fragment is Tag);
+    }
+
+    [Fact]
+    public void AnEmptyQuotedSpeech_IsALineWithEmptySpeech()
+    {
+        var line = Build([Text("Alice: \"\"")]);
+
+        Assert.Empty(line.Speech);
+    }
+
+    [Fact]
+    public void AnUnenclosedQuote_StaysAsWritten()
+    {
+        var line = Build([Text("Alice: \"Hi")]);
+
+        AssertSpeechText(line, "\"Hi");
+    }
+
     private Line Build(IReadOnlyList<MarkdownInline> group) =>
         _builder.Build(group, new DiagnosticBag());
 }
