@@ -7,9 +7,8 @@ namespace DialogueDown.Conformance;
 /// Reads and writes <see cref="Verdict"/> by its pinned wire names.
 /// </summary>
 /// <remarks>
-/// Names only, so <c>"verdict": 1</c> is refused as the fixture schema refuses it. Hand-written
-/// because the attribute that pins an enum member's name needs .NET 9, and this project also
-/// targets net8.0.
+/// The reader accepts <c>"verdict": "accept"</c> but rejects <c>"verdict": 1</c>,
+/// as the fixture schema does.
 /// </remarks>
 internal sealed class VerdictConverter : JsonConverter<Verdict>
 {

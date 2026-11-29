@@ -281,7 +281,7 @@ the pipeline and its tools.
 
 | Note | What it covers | Status |
 | --- | --- | --- |
-| [Target Frameworks](./other/Target%20Frameworks.md) | Multi-target the shipped libraries so a Godot game keeps its runtime while the toolchain moves to .NET 10 | Implemented |
+| [Target Frameworks](./other/Target%20Frameworks.md) | Target .NET 10 across the solution and document the Godot integration requirement | Implemented |
 | [Namespace Layout](./other/Namespace%20Layout.md) | An architecture rule capping how many types an assembly's root namespace may hold | Implemented |
 | [Enum Wire Names](./other/Enum%20Wire%20Names.md) | Every JSON enum wire name pinned by a hand-written converter, so no shipped build needs a .NET 9+ package | Implemented |
 | [Development Cycle Optimization](./other/Development%20Cycle%20Optimization.md) | Local and CI feedback time, cut through measured, behavior-preserving increments | Implemented |

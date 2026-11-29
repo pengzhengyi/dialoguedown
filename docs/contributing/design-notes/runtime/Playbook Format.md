@@ -67,12 +67,9 @@ internal graph to public contract stays explicit and reviewable — the property
 this design asked for.
 
 `DialogueDown.Playbook` is an assembly a **game** ends up referencing, through the
-runner that reads its playbooks. It therefore multi-targets `net8.0;net10.0` like
-the other shipped libraries, so a Godot export keeps loading on Godot's bundled
-runtime — see [Target Frameworks](../other/Target%20Frameworks.md). It carries two
-dependencies. `System.Text.Json`, scoped to `net8.0`, supplies an attribute the
-framework gained in .NET 9; on `net10.0` it costs nothing, and it is dropped when
-`net8.0` goes. `Generator.Equals.Runtime` is the small comparer assembly the
+runner that reads its playbooks. It targets `net10.0`; see
+[Target Frameworks](../other/Target%20Frameworks.md). `System.Text.Json` comes from
+the framework. `Generator.Equals.Runtime` is the small comparer assembly the
 generated equality calls, pulled in because the records compare by value (see
 [P12](#p12--records-compare-by-value)); the generator itself is a private,
 build-time package that never ships.
@@ -420,8 +417,7 @@ which a generated schema cannot provide.
 The C# types are hand-written too, as sealed records with
 `[JsonPolymorphic]`. Neither direction of code generation is worth its cost here:
 generating C# *from* the schema produces mutable POCOs, and generating the schema
-*from* C# needs .NET 9 (the shipped libraries still target `net8.0`) and yields an
-undocumented schema.
+*from* C# yields an undocumented schema.
 
 The two are kept honest by **validating real output**: every golden playbook is
 checked against the schema in CI, so a drift in either direction fails the build.
@@ -545,7 +541,7 @@ compile-time check is the stronger guard, and the dependency is small.
 | `CompileCommand` | A playbook is what `compile` emits unless told otherwise: `-o` names where it goes, and `--emit dot` asks for the stage graphs instead. |
 | CLI presentation | Nothing in the CLI reads a playbook, so there is no load-time failure to render. A command that plays one renders it outside the `DLG` code space, in the style of [CLI Diagnostic Rendering](../diagnostics/CLI%20Diagnostic%20Rendering.md) |
 | `DialogueDown.csproj` | References `DialogueDown.Playbook`; the package ships both |
-| Central package management | `DialogueDown.Playbook` inherits `Directory.Packages.props`: `System.Text.Json` (net8.0) for a framework attribute, `Generator.Equals` (private, build-time) to generate equality, and the `Generator.Equals.Runtime` it calls |
+| Central package management | `DialogueDown.Playbook` inherits `Directory.Packages.props`: `Generator.Equals` (private, build-time) to generate equality, and the `Generator.Equals.Runtime` it calls |
 | CI | A `check-jsonschema` step validates every golden playbook against the **local** schema file, so validation never depends on the network |
 | Editors | Emitted playbooks carry a versioned `$schema` URL published with the existing GitHub Pages site, so VS Code validates a playbook wherever it lands. See [open questions](#open-questions-and-deferred-work) for zero-config registration |
 

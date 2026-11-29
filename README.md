@@ -40,9 +40,8 @@ progress.
 ## Status
 
 - **Maturity:** early development.
-- **Target frameworks:** the libraries a game references ship for both `net8.0` and `net10.0`,
-  so a Godot project keeps Godot's bundled runtime while the toolchain moves to .NET 10 LTS.
-  The `ddown` CLI targets `net10.0`. See the
+- **Target framework:** the libraries and `ddown` target `net10.0`. A game must target
+  .NET 10 or later to reference the libraries. See the
   [Target Frameworks](docs/contributing/design-notes/other/Target%20Frameworks.md) note.
 - **Engine dependency:** none in the core library.
 - **Primary consumer:** Godot/C# game projects through `ProjectReference`.
@@ -99,7 +98,7 @@ dotnet run --project src/DialogueDown.Cli -- compile scene.dialogue.md
 
 | Path | Purpose |
 | --- | --- |
-| `src/DialogueDown/` | the compiler library (net8.0 + net10.0, no engine references) |
+| `src/DialogueDown/` | the compiler library (net10.0, no engine references) |
 | `src/DialogueDown.Playbook/` | the playbook format: the compiled document and its reader |
 | `src/DialogueDown.Runtime/` | the runner that plays a playbook |
 | `src/DialogueDown.Play/` | the terminal player's presentation; the `ddown play` command that would drive it is not built |

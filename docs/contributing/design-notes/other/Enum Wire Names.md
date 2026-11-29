@@ -2,9 +2,7 @@
 
 > [!NOTE]
 > Status: **implemented**. Every enum in a JSON contract pins its wire name with a
-> hand-written converter, so no shipped build needs a .NET 9+ package. The
-> `net8.0` target stays, with no out-of-band package. The target story is
-> [Target Frameworks](./Target%20Frameworks.md).
+> hand-written converter that accepts only the contract's exact string values.
 
 ## Table of contents
 
@@ -17,7 +15,6 @@
 - [Demonstrable runs](#demonstrable-runs)
 - [Integration](#integration)
 - [Testability](#testability)
-- [Open questions and deferred work](#open-questions-and-deferred-work)
 
 ## Goal and scope
 
@@ -29,9 +26,9 @@ member cannot silently change a format:
 - `Verdict` — `accept`, `refuse` — in the conformance corpus other runtimes
   read.
 
-The pin is one hand-written converter per enum. The alternative — the .NET 9
-attribute `[JsonStringEnumMemberName]` — would make the `net8.0` build carry
-an out-of-band `System.Text.Json` package: **~800 KB** (660.8 KB
+Each enum uses a converter that also enforces exact, case-sensitive strings.
+On .NET 8, the `[JsonStringEnumMemberName]` attribute requires an out-of-band
+`System.Text.Json` package: **~800 KB** (660.8 KB
 `System.Text.Json` + 75.3 KB `System.IO.Pipelines` + 64.3 KB
 `System.Text.Encodings.Web`) for net8.0 consumers only.
 
@@ -40,19 +37,16 @@ names and the strictness, package references that are never target-conditional,
 and the docs that record the decision.
 
 **Out of scope:** moving a wire name (none moves), third-party dependencies
-(surveyed below and rejected), the `net10.0` build's in-box path (the wire
-format is identical), and dropping `net8.0` — that waits on Godot 4.8, as
-[Target Frameworks](./Target%20Frameworks.md) records.
+(surveyed below and rejected), and framework selection, which belongs to
+[Target Frameworks](./Target%20Frameworks.md).
 
 ## Functionality checklist
 
 - [x] `SpeechStyle` and `Verdict` read and write the exact names `italic`,
       `bold`, `strikethrough`, `accept`, `refuse`.
-- [x] One implementation serves both targets; no `[JsonStringEnumMemberName]`
-      is used.
+- [x] The converters enforce exact wire names without `[JsonStringEnumMemberName]`.
 - [x] No project references `System.Text.Json` as a package and
-      `Directory.Packages.props` has no version for it, so no package reference
-      is target-conditional.
+      `Directory.Packages.props` has no version for it.
 - [x] A number, an unknown name, and a wrong-case name are rejected with a
       message naming the valid ones.
 - [x] An enum member added without a wire name fails loudly, and the
@@ -163,17 +157,6 @@ existing one-converter-per-shape pattern. The write switch's default case throws
 so a new member added without a wire name fails on first use; the
 exhaustiveness test catches it earlier, at test time.
 
-### D5 — Keep multi-targeting, without the reference
-
-With the converter, the `net8.0` lane carries no out-of-band package, so what it
-costs is build and test time. The
-lane still matters: a net10.0 consumer can resolve a net8.0 asset, but a net8.0
-consumer (Godot ≤ 4.7) cannot resolve a net10.0-only package. Dropping
-`net8.0` stays a separate decision, triggered by Godot 4.8 shipping its net10.0
-minimum
-([Godot PR #123738](https://github.com/godotengine/godot/pull/123738)),
-as [Target Frameworks](./Target%20Frameworks.md) records.
-
 ## Error and boundary cases
 
 | Case | Behavior |
@@ -188,12 +171,12 @@ as [Target Frameworks](./Target%20Frameworks.md) records.
 
 ## Demonstrable runs
 
-Neither project's `net8.0` target pulls in any of the three out-of-band
+Neither project pulls in any of the three out-of-band
 assemblies:
 
 ```console
 $ dotnet list src/DialogueDown.Playbook/DialogueDown.Playbook.csproj package \
-    --include-transitive --framework net8.0 \
+    --include-transitive \
     | grep -E 'System\.(Text\.Json|IO\.Pipelines|Text\.Encodings\.Web)'
 $ # no output; the same holds for tests/DialogueDown.Conformance
 ```
@@ -211,7 +194,7 @@ The wire format is the one the attribute wrote: `StyledTextFragmentTests`
 | `tests/DialogueDown.Conformance/Verdict.cs` | Its remark points at the converter. |
 | `tests/DialogueDown.Conformance/ReadableFixture.cs` | Registers `VerdictConverter`. |
 | [Playbook format](../runtime/Playbook%20Format.md) | The wire-name decision points here for how names are pinned. |
-| [Target Frameworks](./Target%20Frameworks.md) | "When Godot moves" covers dropping `net8.0`. |
+| [Target Frameworks](./Target%20Frameworks.md) | Owns the consumer framework requirement. |
 
 ## Testability
 
@@ -227,13 +210,3 @@ The wire format is the one the attribute wrote: `StyledTextFragmentTests`
 of its names, the wrong case, an unknown name, and a number through the fixture
 reader — the same public path that covers `SessionEntryJsonConverter`, and the
 reader is the only place a verdict is consumed.
-
-## Open questions and deferred work
-
-- **`DialogueDown.Runtime` is missing from the guardrail.** The manifest guard
-  in `dev-dotnet-tasks.test.mjs` covers `DialogueDown`, `ConfigurationLoader`, and
-  `Playbook`, but not `Runtime`, which a game references and which multi-targets
-  too; [Target Frameworks](./Target%20Frameworks.md) records the gap.
-- **Drop `net8.0`** when Godot 4.8 ships
-  ([#123738](https://github.com/godotengine/godot/pull/123738)); nothing here
-  blocks that, and nothing here should anticipate it.

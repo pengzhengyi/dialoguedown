@@ -164,6 +164,10 @@ changes easy to categorize.
 
 ### Changed
 
+- **Breaking: the libraries require .NET 10.** Games targeting .NET 8 or 9 must
+  retarget to .NET 10 or later to reference them. The `ddown` CLI already requires
+  .NET 10, and the playbook format is unchanged.
+
 - **An unknown key in `dialogue.toml` is an error** — a misspelled setting (`modee`,
   `[[speaker]]`) or an unknown key under `[markdown]` (`[markdown.unmodled]`) was ignored, which
   left the setting at its default without a word. It is now rejected with its file, line, and
