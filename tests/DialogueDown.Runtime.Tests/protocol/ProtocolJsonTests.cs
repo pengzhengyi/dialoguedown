@@ -1,11 +1,51 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using DialogueDown.Runtime.Protocol;
+using DialogueDown.TestSupport;
+using static DialogueDown.Runtime.Tests.ProtocolWriterAssert;
+using static DialogueDown.TestSupport.SpeechFactory;
 
 namespace DialogueDown.Runtime.Tests.Protocol;
 
 public sealed class ProtocolJsonTests
 {
+    private static readonly (Event Message, string Json)[] _everyEvent =
+    [
+        (EventFactory.Said("Alice", "Hello"), """
+            { "said": { "speaker": "Alice", "speech": [{ "kind": "text", "text": "Hello" }] } }
+            """),
+        (new Continued([Text("Goodbye")]), """
+            { "continued": { "speech": [{ "kind": "text", "text": "Goodbye" }] } }
+            """),
+        (new Perform(DefaultCommand("fade out")), """
+            { "perform": { "kind": "default-command", "action": "fade out" } }
+            """),
+        (new Resolve(BooleanKeys: [], TextKeys: ["playerName"], NumberKeys: []), """
+            { "resolve": { "text": ["playerName"] } }
+            """),
+        (new Offer(Ordered: false, Options: [new([Text("Go east")], Available: true)]), """
+            {
+                "offer": {
+                    "ordered": false,
+                    "options": [
+                        { "label": [{ "kind": "text", "text": "Go east" }], "available": true }
+                    ]
+                }
+            }
+            """),
+        (new Draw([0, 30, 20]), """
+            { "draw": [0, 30, 20] }
+            """),
+        (new Ended(), """
+            { "ended": {} }
+            """),
+        (new Refused(RefusalReason.Misplaced, "Wait for an answer."), """
+            { "refused": { "reason": "misplaced", "explanation": "Wait for an answer." } }
+            """),
+    ];
+
+    public static TheoryData<Event, string> EveryEvent() => new(_everyEvent);
+
     [Theory]
     [InlineData("\"start\"", typeof(Start))]
     [InlineData("\"next\"", typeof(Next))]
@@ -174,4 +214,49 @@ public sealed class ProtocolJsonTests
     {
         Assert.ThrowsAny<JsonException>(() => ProtocolJson.ReadCommand("{"));
     }
+
+    [Theory]
+    [MemberData(nameof(EveryEvent))]
+    public void WriteEvent_ADefinedEvent_WritesItsProtocolMessage(Event message, string expectedJson)
+    {
+        AssertWriteEquals(ProtocolJson.WriteEvent, message, expectedJson);
+    }
+
+    [Fact]
+    public void WriteEvent_EveryDefinedEvent_HasASample()
+    {
+        UnionCoverageAssert.AssertCoversEveryMember<Event>(_everyEvent.Select(message => message.Message));
+    }
+
+    [Fact]
+    public void WriteEvent_TheSameEventTwice_ReturnsIndependentMessages()
+    {
+        var said = EventFactory.Said("Alice", "Hello");
+
+        var first = ProtocolJson.WriteEvent(said);
+        var second = ProtocolJson.WriteEvent(said);
+        first["said"]!["speech"]![0]!["text"] = "Changed by the caller.";
+
+        Assert.Equal("Hello", second["said"]!["speech"]![0]!["text"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void WriteEvent_AnUnhandledEvent_NamesItsType()
+    {
+        var message = new UnhandledEvent();
+
+        var error = AssertWriteThrows<NotSupportedException>(() => ProtocolJson.WriteEvent(message));
+
+        Assert.Contains(nameof(UnhandledEvent), error.Message);
+    }
+
+    [Fact]
+    public void WriteEvent_Null_ThrowsArgumentNullException()
+    {
+        AssertWriteThrows<ArgumentNullException>(() => ProtocolJson.WriteEvent(null!));
+    }
+
+    /// <summary>An event outside the protocol, for the unsupported-type case.</summary>
+    /// <remarks>No dialogue source produces this test-only event.</remarks>
+    private sealed record UnhandledEvent : Event;
 }
