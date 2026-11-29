@@ -11,15 +11,15 @@ the DialogueDown packages — they ship only inside generated report HTML.
 | Library                                                                    | Version      | License    |
 | -------------------------------------------------------------------------- | ------------ | ---------- |
 | [CodeMirror](https://codemirror.net/)                                      | 6.x packages | MIT        |
-| [D3.js](https://d3js.org)                                                  | 7.9.0        | ISC        |
-| [DOMPurify](https://github.com/cure53/DOMPurify)                           | 3.4.13       | Apache-2.0 |
+| [D3.js](https://d3js.org)                                                  | 7.9.2        | ISC        |
+| [DOMPurify](https://github.com/cure53/DOMPurify)                           | 3.5.0        | Apache-2.0 |
 | [GitHub Slugger](https://github.com/Flet/github-slugger)                   | 2.0.0        | ISC        |
-| [Lezer Highlight](https://github.com/lezer-parser/highlight)               | 1.2.3        | MIT        |
+| [Lezer Highlight](https://github.com/lezer-parser/highlight)               | 1.2.5        | MIT        |
 | [Mermaid](https://mermaid.js.org)                                          | 11.17.2      | MIT        |
 | [Pico.css](https://picocss.com)                                            | 2.1.1        | MIT        |
-| [TanStack Table Core](https://tanstack.com/table/)                         | 9.1.2        | MIT        |
+| [TanStack Table Core](https://tanstack.com/table/)                         | 9.3.1        | MIT        |
 | [VS Code Codicons](https://github.com/microsoft/vscode-codicons)           | 0.0.46-24    | CC-BY-4.0  |
-| [marked](https://marked.js.org)                                            | 18.0.9       | MIT        |
+| [marked](https://marked.js.org)                                            | 18.3.0       | MIT        |
 | [marked-gfm-heading-id](https://github.com/markedjs/marked-gfm-heading-id) | 4.1.4        | MIT        |
 | [Tippy.js](https://atomiks.github.io/tippyjs/)                             | 6.3.7        | MIT        |
 | [Popper](https://popper.js.org) (bundled by Tippy.js)                      | 2.11.8       | MIT        |

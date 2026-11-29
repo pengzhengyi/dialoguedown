@@ -8,20 +8,18 @@ carries this file at its root.
 ## Libraries bundled in the `ddown` tool
 
 Each assembly the tool package ships, other than DialogueDown's own, belongs to one
-component here. The assembly names in the last column are checked against the tool's
-dependency manifest by a test, so a new bundled assembly cannot ship without an entry.
+component here. CI checks the names and versions against the actual tool package.
 
 | Component | Version | License | Copyright | Assemblies |
 | --- | --- | --- | --- | --- |
 | [Superpower](https://github.com/datalust/superpower) | 3.2.1 | Apache-2.0 | Datalust, Superpower Contributors, Sprache Contributors | `Superpower.dll` |
 | [DiffPlex](https://github.com/mmanela/diffplex) | 1.9.0 | Apache-2.0 | Matthew Manela | `DiffPlex.dll` |
-| [Markdig](https://github.com/xoofx/markdig) | 1.4.1 | BSD-2-Clause | 2016-2026, Alexandre Mutel | `Markdig.dll` |
-| [Tomlyn](https://github.com/xoofx/tomlyn) | 2.10.1 | BSD-2-Clause | 2019-2026, Alexandre Mutel | `Tomlyn.dll` |
+| [Markdig](https://github.com/xoofx/markdig) | 1.6.0 | BSD-2-Clause | 2016-2026, Alexandre Mutel | `Markdig.dll` |
+| [Tomlyn](https://github.com/xoofx/tomlyn) | 2.11.1 | BSD-2-Clause | 2019-2026, Alexandre Mutel | `Tomlyn.dll` |
 | [Pidgin](https://github.com/benjamin-hodgson/Pidgin) | 3.5.1 | MIT | 2017 Benjamin Hodgson | `Pidgin.dll` |
 | [Errata](https://github.com/spectreconsole/errata) | 0.16.0 | MIT | 2021 Patrik Svensson, Phil Scott, James Randall | `Errata.dll` |
-| [Spectre.Console](https://github.com/spectreconsole/spectre.console) | 0.57.2 | MIT | 2020 Patrik Svensson, Phil Scott, Nils Andresen | `Spectre.Console.dll`, `Spectre.Console.Ansi.dll`, `Spectre.Console.Cli.dll` |
+| [Spectre.Console](https://github.com/spectreconsole/spectre.console) | 0.57.2 | MIT | 2020 Patrik Svensson, Phil Scott, Nils Andresen | `Spectre.Console.dll`, `Spectre.Console.Ansi.dll`, `Spectre.Console.Cli.dll`, `Spectre.Console.Cli.resources.dll` |
 | [Generator.Equals](https://github.com/diegofrata/Generator.Equals) | 4.1.0 | MIT | 2020 Diego Frata | `Generator.Equals.Runtime.dll` |
-| [Microsoft.Extensions.DependencyInjection](https://github.com/dotnet/runtime) | 10.0.13 | MIT | .NET Foundation and Contributors | `Microsoft.Extensions.DependencyInjection.dll`, `Microsoft.Extensions.DependencyInjection.Abstractions.dll` |
 | [Microsoft.Bcl.HashCode](https://github.com/dotnet/runtime) | 6.0.0 | MIT | .NET Foundation and Contributors | `Microsoft.Bcl.HashCode.dll` |
 
 Neither Apache-2.0 component ships a NOTICE file, so its license text is all it asks for.
@@ -302,9 +300,8 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ### MIT License
 
-Applies to Pidgin, Errata, Spectre.Console, Generator.Equals,
-Microsoft.Extensions.DependencyInjection, and Microsoft.Bcl.HashCode, each under its
-copyright notice below.
+Applies to Pidgin, Errata, Spectre.Console, Generator.Equals, and
+Microsoft.Bcl.HashCode, each under its copyright notice below.
 
 ```text
 Copyright (c) 2017 Benjamin Hodgson
