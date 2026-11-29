@@ -13,12 +13,12 @@ public sealed class StyledJumpRuleTests
     [Fact]
     public void Check_AnOptionsJumpInsideEmphasis_ReportsAnErrorAtTheJump()
     {
-        var jump = Jump("#market", Text("Go to the market")) with { Span = SourceSpanFactory.Span(4, 30) };
+        const string Source = "- **=> [Go to the market](#market)**";
 
-        var diagnostic = AssertReported(Check(AnOptionInEmphasis(jump)), DiagnosticCatalog.StyledJump);
+        var diagnostic = AssertReported(Check(Source), DiagnosticCatalog.StyledJump);
 
         Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
-        Assert.Equal(jump.Span, diagnostic.Span);
+        Assert.Equal("=> [Go to the market](#market)", SourceText.At(Source, diagnostic.Span));
     }
 
     [Fact]
@@ -50,12 +50,13 @@ public sealed class StyledJumpRuleTests
     [Fact]
     public void Check_TwoStyledJumpsInOneLine_ReportsEach()
     {
-        var first = Jump("#market", Text("Market")) with { Span = SourceSpanFactory.Span(9, 20) };
-        var second = Jump("#home", Text("Home")) with { Span = SourceSpanFactory.Span(37, 16) };
+        const string Source = "Alice: **=> [Market](#market)** or **=> [Home](#home)**";
 
-        var diagnostics = Check(BothInEmphasis(first, second));
+        var diagnostics = Check(Source);
 
-        Assert.Equal([first.Span, second.Span], diagnostics.Select(diagnostic => diagnostic.Span));
+        Assert.Equal(
+            ["=> [Market](#market)", "=> [Home](#home)"],
+            diagnostics.Select(diagnostic => SourceText.At(Source, diagnostic.Span)));
     }
 
     [Fact]
@@ -72,14 +73,37 @@ public sealed class StyledJumpRuleTests
                 Text(" "),
                 Jump("#market", Text("the market")))));
 
-    /// <summary>A menu option whose jump is wrapped in bold.</summary>
-    /// <remarks>
-    /// <code>
-    /// - **=> [Go to the market](#market)**
-    /// </code>
-    /// </remarks>
-    private static Choices AnOptionInEmphasis(Jump jump) =>
-        Choices(Choice(Line(StyledText(SpeechStyle.Bold, jump))));
+    [Theory]
+    [InlineData("- **=> [Go to the market](#market)**", "- => [**Go to the market**](#market)")]
+    [InlineData("Alice: *=> [the market](#market)*", "Alice: => [*the market*](#market)")]
+    [InlineData("***=> [Go](#market)***", "=> [***Go***](#market)")]
+    [InlineData("~~**=> [Go](#market)**~~", "=> [~~**Go**~~](#market)")]
+    [InlineData("Alice: **`\"Met\"?` => [Go](#market)**", "Alice: `\"Met\"?` => [**Go**](#market)")]
+    [InlineData("- Alice: **`\"Met\"?` => [Go](#market)**", "- Alice: `\"Met\"?` => [**Go**](#market)")]
+    [InlineData(
+        "- Alice: Hi.\n\n  **`\"Met\"?` => [Go](#market)**",
+        "- Alice: Hi.\n\n  `\"Met\"?` => [**Go**](#market)")] // not the option's first line
+    [InlineData("- *=> [**Go**](#market)*", "- => [***Go***](#market)")] // the label's style differs
+    [InlineData("Alice: **=> [](#market)**", "Alice: => [](#market)")] // no label to style
+    public void Check_EmphasisAroundOnlyTheJump_OffersToMoveItIntoTheLabel(string source, string fixedSource)
+    {
+        var diagnostic = AssertReported(Check(source), DiagnosticCatalog.StyledJump);
+
+        AssertFixesTo(source, Assert.Single(diagnostic.Fixes), fixedSource);
+    }
+
+    [Theory]
+    [InlineData("- **`\"Met\"?` => [Go](#market)**")] // the condition would guard the whole option
+    [InlineData("Alice: **Let's go. => [the market](#market)**")] // the emphasis also holds words
+    [InlineData("Alice: **_=> [Go](#market)_ and more**")] // the outer layer holds words
+    [InlineData("- *=> [*Go*](#market)*")] // the label is already italic
+    [InlineData("Alice: **=> [Go][ref]**\n\n[ref]: #market")] // a reference link has no label span
+    public void Check_EmphasisTheFixCannotSafelyMove_ReportsWithoutAFix(string source)
+    {
+        var diagnostic = AssertReported(Check(source), DiagnosticCatalog.StyledJump);
+
+        Assert.Empty(diagnostic.Fixes);
+    }
 
     /// <summary>A line whose jump is wrapped in bold, and the bold in italic.</summary>
     /// <remarks>
@@ -99,22 +123,13 @@ public sealed class StyledJumpRuleTests
     private static Line InEmphasisAfterWords(Jump jump) =>
         Line(StyledText(SpeechStyle.Bold, Text("Let's go. "), jump));
 
-    /// <summary>A line with two jumps, each wrapped in its own bold.</summary>
-    /// <remarks>
-    /// <code>
-    /// Alice: **=> [Market](#market)** or **=> [Home](#home)**
-    /// </code>
-    /// </remarks>
-    private static Line BothInEmphasis(Jump first, Jump second) =>
-        Line(
-            StyledText(SpeechStyle.Bold, first),
-            Text(" or "),
-            StyledText(SpeechStyle.Bold, second));
+    private static IReadOnlyList<Diagnostic> Check(ScriptBlock root) => Check(DesugaredDocument(root));
 
-    private static IReadOnlyList<Diagnostic> Check(ScriptBlock root)
+    private static IReadOnlyList<Diagnostic> Check(string source) => Check(Pipeline.UntilDesugared(source));
+
+    private static IReadOnlyList<Diagnostic> Check(DesugaredScriptDocument document)
     {
         var bag = new DiagnosticBag();
-        var document = DesugaredDocument(root);
         new StyledJumpRule().Check(DialogueTreeIndex.Build(document), bag);
         return bag.Diagnostics;
     }
