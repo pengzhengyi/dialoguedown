@@ -35,6 +35,11 @@ jobs:
       - name: Build
         run: dotnet build DialogueDown.sln --configuration Release --no-restore
 
+      - name: Verify the packed tool's license notices
+        run: |
+          dotnet pack src/DialogueDown.Cli/DialogueDown.Cli.csproj --configuration Release --no-build --output "$RUNNER_TEMP/ddown-package"
+          python3 .github/scripts/check-tool-notices.py "$RUNNER_TEMP/ddown-package"/DialogueDown.Cli.*.nupkg
+
       - name: Test
         run: dotnet test DialogueDown.sln --configuration Release --no-build --minimum-expected-tests 3000
         env:

@@ -50,6 +50,9 @@ jobs:
       - name: Pack the ddown CLI
         run: dotnet pack src/DialogueDown.Cli/DialogueDown.Cli.csproj --configuration Release --no-build -p:Version=${{ steps.version.outputs.version }} -o artifacts
 
+      - name: Verify the packed tool's license notices
+        run: python3 .github/scripts/check-tool-notices.py artifacts/DialogueDown.Cli.*.nupkg
+
       - name: NuGet login (OIDC exchange for a short-lived key)
         id: login
         uses: NuGet/login@v1
