@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using DialogueDown.Runtime.Protocol;
 using DialogueDown.TestSupport;
 using static DialogueDown.Runtime.Tests.ProtocolWriterAssert;
+using static DialogueDown.Runtime.Tests.World;
 using static DialogueDown.TestSupport.SpeechFactory;
 
 namespace DialogueDown.Runtime.Tests.Protocol;
@@ -44,7 +45,37 @@ public sealed class ProtocolJsonTests
             """),
     ];
 
+    private static readonly (Command Message, string Json)[] _everyCommand =
+    [
+        (new Start(), """
+            "start"
+            """),
+        (new Next(), """
+            "next"
+            """),
+        (new Done(), """
+            "done"
+            """),
+        (new Failed("The door is jammed."), """
+            { "failed": "The door is jammed." }
+            """),
+        (Answering(
+            ("Alice.HasKey", new BooleanAnswer(false)),
+            ("playerName", new TextAnswer("Robin")),
+            ("Guard.Mood", new NumberAnswer(12.5))), """
+            { "supply": { "Alice.HasKey": false, "playerName": "Robin", "Guard.Mood": 12.5 } }
+            """),
+        (new Choose(7), """
+            { "choose": 7 }
+            """),
+        (new Drawn(0.42), """
+            { "drawn": 0.42 }
+            """),
+    ];
+
     public static TheoryData<Event, string> EveryEvent() => new(_everyEvent);
+
+    public static TheoryData<Command, string> EveryCommand() => new(_everyCommand);
 
     [Theory]
     [InlineData("\"start\"", typeof(Start))]
@@ -216,6 +247,69 @@ public sealed class ProtocolJsonTests
     }
 
     [Theory]
+    [MemberData(nameof(EveryCommand))]
+    public void WriteCommand_ADefinedCommand_WritesItsProtocolMessage(Command message, string expectedJson)
+    {
+        AssertWriteEquals(ProtocolJson.WriteCommand, message, expectedJson);
+    }
+
+    [Fact]
+    public void WriteCommand_EveryDefinedCommand_HasASample()
+    {
+        UnionCoverageAssert.AssertCoversEveryMember<Command>(_everyCommand.Select(message => message.Message));
+    }
+
+    [Fact]
+    public void WriteCommand_TheSameCommandTwice_ReturnsIndependentMessages()
+    {
+        var supply = Answering(("playerName", "Robin"));
+
+        var first = ProtocolJson.WriteCommand(supply);
+        var second = ProtocolJson.WriteCommand(supply);
+        first["supply"]!["playerName"] = "Changed by the caller.";
+
+        Assert.Equal("Robin", second["supply"]!["playerName"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public void WriteCommand_ANonFiniteDraw_ThrowsJsonExceptionNamingTheCommand()
+    {
+        var drawn = new Drawn(double.NaN);
+
+        var error = AssertWriteThrows<JsonException>(() => ProtocolJson.WriteCommand(drawn));
+
+        Assert.Contains("drawn", error.Message);
+        Assert.Contains("not finite", error.Message);
+    }
+
+    [Fact]
+    public void WriteCommand_ANonFiniteAnswer_ThrowsJsonExceptionNamingTheCommand()
+    {
+        var supply = Answering(("Guard.Mood", double.PositiveInfinity));
+
+        var error = AssertWriteThrows<JsonException>(() => ProtocolJson.WriteCommand(supply));
+
+        Assert.Contains("supply", error.Message);
+        Assert.Contains("not finite", error.Message);
+    }
+
+    [Fact]
+    public void WriteCommand_AnUnhandledCommand_NamesItsType()
+    {
+        var message = new UnhandledCommand();
+
+        var error = AssertWriteThrows<NotSupportedException>(() => ProtocolJson.WriteCommand(message));
+
+        Assert.Contains(nameof(UnhandledCommand), error.Message);
+    }
+
+    [Fact]
+    public void WriteCommand_Null_ThrowsArgumentNullException()
+    {
+        AssertWriteThrows<ArgumentNullException>(() => ProtocolJson.WriteCommand(null!));
+    }
+
+    [Theory]
     [MemberData(nameof(EveryEvent))]
     public void WriteEvent_ADefinedEvent_WritesItsProtocolMessage(Event message, string expectedJson)
     {
@@ -259,4 +353,8 @@ public sealed class ProtocolJsonTests
     /// <summary>An event outside the protocol, for the unsupported-type case.</summary>
     /// <remarks>No dialogue source produces this test-only event.</remarks>
     private sealed record UnhandledEvent : Event;
+
+    /// <summary>A command outside the protocol, for the unsupported-type case.</summary>
+    /// <remarks>No driver sends this test-only command.</remarks>
+    private sealed record UnhandledCommand : Command;
 }

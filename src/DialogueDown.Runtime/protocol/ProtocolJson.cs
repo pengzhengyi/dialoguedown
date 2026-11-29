@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using DialogueDown.Runtime.Protocol.Readers;
 using DialogueDown.Runtime.Protocol.Writers;
+using CommandWriter = System.Func<DialogueDown.Runtime.Protocol.Command, System.Text.Json.Nodes.JsonNode>;
 using EventWriter = System.Func<DialogueDown.Runtime.Protocol.Event, System.Text.Json.Nodes.JsonNode>;
 
 namespace DialogueDown.Runtime.Protocol;
@@ -21,8 +22,30 @@ public static class ProtocolJson
             new DrawnReader(),
             new DescribeReader());
 
+    private static readonly IReadOnlyDictionary<Type, CommandWriter> _commandWritersByType =
+        CreateCommandWriters();
+
     private static readonly IReadOnlyDictionary<Type, EventWriter> _eventWritersByType =
         CreateEventWriters();
+
+    /// <summary>Writes a command as JSON without changing it.</summary>
+    /// <param name="message">The command to write.</param>
+    /// <returns>An independent JSON value, such as <c>"start"</c> or <c>{"choose":0}</c>.</returns>
+    /// <exception cref="ArgumentNullException">The command is <see langword="null"/>.</exception>
+    /// <exception cref="NotSupportedException">The command type has no protocol writer.</exception>
+    /// <exception cref="JsonException">A value in the command cannot be written as JSON.</exception>
+    public static JsonNode WriteCommand(Command message)
+    {
+        ArgumentNullException.ThrowIfNull(message);
+
+        var type = message.GetType();
+        if (!_commandWritersByType.TryGetValue(type, out var write))
+        {
+            throw new NotSupportedException($"Command type '{type.Name}' has no protocol writer.");
+        }
+
+        return write(message);
+    }
 
     /// <summary>Writes an event as JSON without changing it.</summary>
     /// <param name="message">The event to write.</param>
@@ -104,6 +127,27 @@ public static class ProtocolJson
         }
 
         return reader.Read(payload);
+    }
+
+    private static IReadOnlyDictionary<Type, CommandWriter> CreateCommandWriters()
+    {
+        var writers = new Dictionary<Type, CommandWriter>();
+
+        Register<Start>(new StartWriter().Write);
+        Register<Next>(new NextWriter().Write);
+        Register<Done>(new DoneWriter().Write);
+        Register<Failed>(new FailedWriter().Write);
+        Register<Supply>(new SupplyWriter().Write);
+        Register<Choose>(new ChooseWriter().Write);
+        Register<Drawn>(new DrawnWriter().Write);
+
+        return writers;
+
+        void Register<TCommand>(Func<TCommand, JsonNode> write)
+            where TCommand : Command
+        {
+            writers.Add(typeof(TCommand), message => write((TCommand)message));
+        }
     }
 
     private static IReadOnlyDictionary<Type, EventWriter> CreateEventWriters()
