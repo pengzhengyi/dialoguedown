@@ -1,21 +1,14 @@
-using DialogueDown.Runtime.Protocol;
+namespace DialogueDown.Runtime.Protocol;
 
-namespace DialogueDown.Runtime.Tests.Conformance.Matchers;
-
-/// <summary>
-/// What a fixture calls a refusal reason: the one name a reason answers to, and whether a name is
-/// that reason's.
-/// </summary>
+/// <summary>The protocol spelling of each refusal reason.</summary>
 /// <remarks>
-/// The names belong to the fixture format, not the runtime, so the runtime's enum carries no
-/// serialization attribute: <see cref="RefusalReason.EndlessLoop"/> is written
-/// <c>endless-loop</c>.
+/// For example, <see cref="RefusalReason.EndlessLoop"/> is written <c>endless-loop</c>.
 /// </remarks>
 internal static class RefusalReasonExtensions
 {
-    /// <summary>The name a fixture gives a reason.</summary>
+    /// <summary>The name the protocol gives a reason.</summary>
     /// <param name="reason">The reason.</param>
-    /// <returns>The name a fixture writes for it.</returns>
+    /// <returns>The reason's protocol spelling.</returns>
     /// <exception cref="ArgumentOutOfRangeException">No name is written for the reason.</exception>
     public static string Name(this RefusalReason reason) => reason switch
     {
@@ -37,9 +30,9 @@ internal static class RefusalReasonExtensions
         _ => throw new ArgumentOutOfRangeException(nameof(reason), reason, "No name is written for this reason."),
     };
 
-    /// <summary>Whether a name a fixture wrote is this reason's.</summary>
+    /// <summary>Whether a name matches this reason's protocol spelling.</summary>
     /// <param name="reason">The reason a run reported.</param>
-    /// <param name="claimed">The name a fixture wrote.</param>
+    /// <param name="claimed">The name to compare.</param>
     /// <returns><see langword="true"/> only when the two are the pair.</returns>
     public static bool Matches(this RefusalReason reason, string claimed) => reason.Name() == claimed;
 }
