@@ -15,6 +15,17 @@ public sealed class PlayabilityTests
         AssertPlayable(SentCommand("next"));
     }
 
+    [Theory]
+    [InlineData("\"frobnicate\"")]
+    [InlineData("""{ "start": true }""")]
+    [InlineData("""{ "next": null }""")]
+    public void CanPlay_AnInvalidSend_IsAFixtureBug(string json)
+    {
+        var send = Sent(json);
+
+        Assert.Throws<InvalidFixtureException>(() => Playability.CanPlay(send));
+    }
+
     [Fact]
     public void CanPlay_AnExpectation_Is()
     {

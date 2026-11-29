@@ -61,12 +61,37 @@ public sealed class SessionMatcherTests
     }
 
     [Fact]
+    public void AnUnknownSendIsAFixtureBug()
+    {
+        Assert.Throws<InvalidFixtureException>(
+            () => Match(PlayContextFactory.OneLine(), SentCommand("frobnicate")));
+    }
+
+    [Fact]
     public void AnExplicitStartAtTheEntrySaysTheOpeningLineOnlyOnce()
     {
         var outcome = Match(
             PlayContextFactory.OneLine(),
             SentCommand("start"),
             Expected("""{ "said": { "speaker": "Alice", "speech": "Hello." } }"""),
+            SentCommand("next"),
+            Expected("""{ "ended": {} }"""));
+
+        AssertConformed(outcome);
+    }
+
+    [Fact]
+    public void AStartDuringPlayRepeatsTheConversationFromItsEntry()
+    {
+        var outcome = Match(
+            PlayContextFactory.TwoLines(),
+            Expected("""{ "said": { "speaker": "Alice", "speech": "Hello." } }"""),
+            SentCommand("next"),
+            Expected("""{ "said": { "speaker": "Bob", "speech": "Goodbye." } }"""),
+            SentCommand("start"),
+            Expected("""{ "said": { "speaker": "Alice", "speech": "Hello." } }"""),
+            SentCommand("next"),
+            Expected("""{ "said": { "speaker": "Bob", "speech": "Goodbye." } }"""),
             SentCommand("next"),
             Expected("""{ "ended": {} }"""));
 
