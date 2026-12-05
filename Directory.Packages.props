@@ -42,7 +42,7 @@
   <!-- Analyzers and build-time tooling -->
   <ItemGroup>
     <PackageVersion Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="5.6.0" />
-    <PackageVersion Include="SonarAnalyzer.CSharp"        Version="10.37.0.15768" />
+    <PackageVersion Include="SonarAnalyzer.CSharp"        Version="10.38.0.16364" />
     <PackageVersion Include="StyleCop.Analyzers"          Version="1.3.180" />
     <PackageVersion Include="Microsoft.SourceLink.GitHub" Version="10.0.404" />
   </ItemGroup>
@@ -50,9 +50,9 @@
   <!-- Testing -->
   <ItemGroup>
     <PackageVersion Include="Verify.XunitV3"                            Version="32.0.1" />
-    <PackageVersion Include="xunit.v3"                                  Version="4.0.3" />
+    <PackageVersion Include="xunit.v3"                                  Version="4.0.4" />
     <!-- Assertions without the test framework, for the shared helper library. -->
-    <PackageVersion Include="xunit.v3.assert"                           Version="4.0.3" />
+    <PackageVersion Include="xunit.v3.assert"                           Version="4.0.4" />
     <PackageVersion Include="coverlet.MTP"                              Version="10.1.1" />
     <PackageVersion Include="NSubstitute"                               Version="6.2.0" />
     <PackageVersion Include="Bogus"                                     Version="35.6.5" />
