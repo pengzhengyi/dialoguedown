@@ -210,7 +210,13 @@ what the context admits (`Supports`) and whether `=>` is a jump (`SupportsJumps`
 | --- | --- | --- | --- |
 | `AllowAllInlinePolicy` | speech | everything; `=>` is a jump | — |
 | `TitleInlinePolicy` | heading titles | everything; `=>` is text | — |
-| `LabelInlinePolicy` | link labels, alt text | text, styling, and code spans | restored to its plain-text form |
+| `LabelInlinePolicy` | link labels in speech and jumps | text, styling, code spans, and images | restored to its plain-text form |
+| `LabelInlinePolicy` | image alt text and link labels in headings | text, styling, and code spans | restored to its plain-text form |
+
+Emphasis keeps the enclosing policy. An image inside a speech link switches to
+the alt text policy for its children, so a second image inside the first stays
+literal. In a heading, the image inside a link stays literal as well. This
+preserves the text used to generate the scene's anchor.
 
 `InlineLeafTokenizer` builds `Repeated(Or(text, tag, jump)).ConsumeAll()` from the
 allowed leaves, dropping `jump` where jumps are off. It honors the
@@ -261,7 +267,8 @@ a `ScriptDocument`. The transpiler reports `DLG1101`, `DLG1102`, `DLG1104`,
 | Content before the first heading | Part of the document body. |
 | Deeply nested choices | Represented faithfully; `DLG3002` advises past level 3. |
 | A game call inside a label | Built as in speech; validation then reports a command with `DLG1103` and a condition with `DLG1106` (see [Game Calls in Labels](../language/Game%20Calls%20in%20Labels.md)). |
-| A link or image inside a label | Restored to text by the label policy. |
+| An image in a speech or jump label | The image keeps its source and its own alt text. |
+| A nested link or an image inside alt text | Restored to text by the label policy. |
 | A node the front end ignored | Never reaches the transpiler. |
 
 ## Testability

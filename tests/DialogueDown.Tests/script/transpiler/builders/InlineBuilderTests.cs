@@ -171,21 +171,32 @@ public sealed class InlineBuilderTests
     }
 
     [Fact]
-    public void Build_NestedImageInLabel_IsRestoredToLiteralText()
+    public void Build_ImageInLinkLabel_KeepsItsSourceAndAlt()
     {
         var speech = Build([Md.Link("#x", Md.Image("img.png", Md.Text("alt")))]);
 
         var link = AssertLink(Assert.Single(speech), "#x");
-        AssertText(Assert.Single(link.Label), "![alt](img.png)");
+        var image = AssertImage(Assert.Single(link.Label), "img.png");
+        AssertText(Assert.Single(image.Alt), "alt");
     }
 
     [Fact]
-    public void Build_QueryInALinkedImagesAltText_IsRestoredWithTheImage()
+    public void Build_QueryInALinkedImagesAltText_IsKeptAsAQuery()
     {
         var speech = Build([Md.Link("#x", Md.Image("img.png", Md.CodeSpan("\"Name\"")))]);
 
         var link = AssertLink(Assert.Single(speech), "#x");
-        AssertText(Assert.Single(link.Label), "![`\"Name\"`](img.png)");
+        var image = AssertImage(Assert.Single(link.Label), "img.png");
+        AssertQuery(Assert.Single(image.Alt), "Name");
+    }
+
+    [Fact]
+    public void Build_ImageInAnImagesAltText_IsRestoredToLiteralText()
+    {
+        var speech = Build([Md.Image("outer.png", Md.Image("inner.png", Md.Text("alt")))]);
+
+        var image = AssertImage(Assert.Single(speech), "outer.png");
+        AssertText(Assert.Single(image.Alt), "![alt](inner.png)");
     }
 
     [Fact]

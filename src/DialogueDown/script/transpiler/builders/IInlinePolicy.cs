@@ -6,10 +6,9 @@ namespace DialogueDown.Script.Transpiler.Builders;
 
 /// <summary>
 /// The rule for which inline elements a context admits, and what an inadmissible one
-/// becomes. Speech admits everything; an image alt or a link label admits only text,
-/// tags, and styling. Because the decision is made on the Markdown input before it is
-/// converted, the policy inspects the <see cref="MarkdownInline"/> directly rather than
-/// a dialogue kind.
+/// becomes. For example, a link label in speech admits an image, while alt text and
+/// link labels in headings keep its literal text. Each policy inspects the
+/// <see cref="MarkdownInline"/> before conversion.
 /// </summary>
 internal interface IInlinePolicy
 {

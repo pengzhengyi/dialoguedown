@@ -326,3 +326,18 @@ at the ends of the alt text are removed, so put the spaces that separate an imag
 from its words outside the brackets. A [query](game-state.md#a-query-in-a-label)
 in the alt text is the one exception: it is filled like a query in speech, so a
 portrait can name who it shows.
+
+Put an image inside the brackets of a link to use it in a line or as a menu
+option. A host that shows only text reads the image's alt text.
+
+```markdown
+# Hall
+
+Alice: See [![map](map.png)](#gate).
+
+- => [![The gate](gate.png)](#gate)
+
+# Gate
+
+Alice: Here we are.
+```

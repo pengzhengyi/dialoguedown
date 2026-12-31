@@ -13,12 +13,15 @@ internal static class ScriptTranspilerFactory
 {
     /// <summary>Creates the default transpiler with its standard builder graph.</summary>
     public static IScriptTranspiler CreateDefault() =>
-        new ScriptTranspiler(new BlockBuilder(InlineBuilder(), new LineBuilder(SpeakerBuilder(), InlineBuilder())));
+        new ScriptTranspiler(new BlockBuilder(
+            InlineBuilder(allowLinkedImages: false),
+            new LineBuilder(SpeakerBuilder(), InlineBuilder(allowLinkedImages: true))));
 
-    private static InlineBuilder InlineBuilder() =>
+    private static InlineBuilder InlineBuilder(bool allowLinkedImages) =>
         new(
             new InlineLeafBuilder(new TagBuilder()),
             new GameCallBuilder(GameCallParser.Grammar),
+            new LabelInlinePolicy(allowImages: allowLinkedImages),
             new LabelInlinePolicy());
 
     private static SpeakerBuilder SpeakerBuilder() =>

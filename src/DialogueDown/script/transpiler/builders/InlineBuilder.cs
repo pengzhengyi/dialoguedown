@@ -9,15 +9,15 @@ using MarkdownLineBreak = DialogueDown.Markdown.LineBreak;
 namespace DialogueDown.Script.Transpiler.Builders;
 
 /// <summary>
-/// Walks inline content into fragments: a line's Speech, or the alt of an image and the
-/// label of a link. A piece of text is re-tokenized for embedded tags and jumps and
-/// built via the leaf builder; emphasis recurses in the same context; an image alt or a
-/// link label recurses under the label policy; a code span becomes a condition or a game call;
-/// a line break stays a line break. Speech admits everything; the injected label policy says
-/// what a label admits and what an inadmissible element becomes.
+/// Builds speech and heading fragments from Markdown inlines.
 /// </summary>
+/// <remarks>
+/// Emphasis keeps the current policy. Entering a link label or an image's alt text
+/// switches to the policy for that context.
+/// </remarks>
 internal sealed class InlineBuilder(
-    InlineLeafBuilder leafBuilder, GameCallBuilder gameCallBuilder, IInlinePolicy labelPolicy)
+    InlineLeafBuilder leafBuilder, GameCallBuilder gameCallBuilder,
+    IInlinePolicy labelPolicy, IInlinePolicy imageAltPolicy)
 {
     public IReadOnlyList<InlineFragment> Build(
         IReadOnlyList<MarkdownInline> inlines, IDiagnosticSink diagnostics) =>
@@ -68,7 +68,7 @@ internal sealed class InlineBuilder(
                     ToStyle(emphasis.Kind), Build(emphasis.Children, policy, diagnostics), emphasis.Span));
                 break;
             case ImageInline image:
-                fragments.Add(new Image(image.Source, Build(image.Alt, labelPolicy, diagnostics), image.Span));
+                fragments.Add(new Image(image.Source, Build(image.Alt, imageAltPolicy, diagnostics), image.Span));
                 break;
             case LinkInline link:
                 fragments.Add(new Link(link.Target, Build(link.Label, labelPolicy, diagnostics), link.Span));

@@ -6,19 +6,20 @@ using MarkdownLineBreak = DialogueDown.Markdown.LineBreak;
 namespace DialogueDown.Script.Transpiler.Builders;
 
 /// <summary>
-/// The policy for an image alt or a link label: text, styling, and code spans are supported,
-/// so a code span builds exactly as it does in speech. A link, image, jump, or break is not.
+/// Image alt text and link labels admit text, styling, and code spans. Link labels in
+/// speech also admit images. Neither context admits links, jumps, or breaks.
 /// An unsupported element is restored to its plain-text form so the writer's characters
 /// survive as words (a nested link keeps its brackets, and a code span inside it its
 /// backticks). This is approximate: a code span written with double backticks, like
 /// <c>``a``</c>, comes back as <c>`a`</c>.
 /// </summary>
-internal sealed class LabelInlinePolicy : IInlinePolicy
+internal sealed class LabelInlinePolicy(bool allowImages = false) : IInlinePolicy
 {
     public bool SupportsJumps => false;
 
     public bool Supports(MarkdownInline inline) =>
-        inline is TextInline or EmphasisInline or CodeSpanInline;
+        inline is TextInline or EmphasisInline or CodeSpanInline
+        || (allowImages && inline is ImageInline);
 
     public IReadOnlyList<InlineFragment> Resolve(
         MarkdownInline unsupported, IDiagnosticSink diagnostics) =>

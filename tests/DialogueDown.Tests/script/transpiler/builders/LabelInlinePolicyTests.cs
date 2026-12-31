@@ -11,7 +11,7 @@ public sealed class LabelInlinePolicyTests
     private static readonly LabelInlinePolicy _policy = new();
 
     [Fact]
-    public void Supports_TextStylingAndCodeSpans_ButNotOtherElements()
+    public void Supports_ImageAlt_AdmitsTextStylingAndCodeSpans()
     {
         Assert.True(_policy.Supports(Md.Text("hi")));
         Assert.True(_policy.Supports(Md.Emphasis(MdEmphasisKind.Bold, Md.Text("hi"))));
@@ -20,6 +20,17 @@ public sealed class LabelInlinePolicyTests
         Assert.False(_policy.Supports(Md.Link("#x", Md.Text("l"))));
         Assert.False(_policy.Supports(Md.Image("i.png", Md.Text("a"))));
         Assert.False(_policy.Supports(Md.LineBreak()));
+    }
+
+    [Fact]
+    public void Supports_LinkLabel_AlsoAdmitsImagesButRejectsLinksBreaksAndJumps()
+    {
+        var policy = new LabelInlinePolicy(allowImages: true);
+
+        Assert.True(policy.Supports(Md.Image("i.png", Md.Text("alt"))));
+        Assert.False(policy.Supports(Md.Link("#x", Md.Text("l"))));
+        Assert.False(policy.Supports(Md.LineBreak()));
+        Assert.False(policy.SupportsJumps);
     }
 
     [Fact]

@@ -50,8 +50,6 @@ Out of scope, and each designed separately:
 
 - **A game call in a scene heading.** A heading is never shown to a player, so it
   needs its own rule rather than this one.
-- **A linked image** (`[![alt](a.png)](#x)`). The image inside a link is still
-  restored to its Markdown text, along with any query in its alt text.
 - **Offering a menu.** [Offering a Choice](../runtime/Offering%20a%20Choice.md)
   owns how the runner shows an option's label: it asks for the label's queries
   when it reaches the menu, and offers the label with its commands left out. An
@@ -101,7 +99,8 @@ it writes the command back out in canonical form with
 - [x] A condition in any label reports `DLG1106` at the code span.
 - [x] A code span in a label that is not a game call reports `DLG1102` once.
 - [x] A command, query, or condition in speech outside a label reports nothing new.
-- [x] A soft break, nested link, or image in a label keeps its literal text.
+- [x] A speech or jump label can carry an image with a query in its alt text.
+- [x] A nested link or an image inside alt text keeps its literal text.
 - [x] The two properties in [Property tests](#property-tests) hold, and their
       coverage guard passes.
 - [x] The gallery example and the conformance corpus pin a query in a label.
@@ -177,13 +176,14 @@ the condition before the `=>` to guard the jump, or drop the `?` to write a quer
 Both are the right advice inside a label, so the condition needs no code of its
 own.
 
-### D5 — Everything else in a label keeps its literal fallback
+### D5 — A linked image carries its own alt text
 
-Only the code span changes. A soft break in a label is still read as a space, since
-a label wrapped across two source lines is ordinary Markdown. A nested link or
-image is still restored to its text, and so `LabelInlinePolicy` keeps its way of
-writing a code span back out: a linked image's alt text can hold one. Admitting a
-linked image is separate work.
+A link in speech or a jump can hold an image. A query inside its alt text
+works just as it does in a standalone image. A soft break in either context
+becomes a space.
+
+A nested link or an image inside alt text becomes plain text. When rebuilding
+that text, `LabelInlinePolicy` keeps the backticks around a code span.
 
 ### D6 — A code span in a label means what it means in speech
 
@@ -222,7 +222,7 @@ has the runner ask for its queries (see [Integration](#integration)).
 
 | Type | Responsibility |
 | --- | --- |
-| `LabelInlinePolicy` | Says which Markdown elements a label builds (text, emphasis, and code spans), and restores the rest to text. Named for its context, like `TitleInlinePolicy`. |
+| `LabelInlinePolicy` | Admits text, emphasis, and code spans in both contexts. Link labels in speech and jumps also admit images. |
 | `InlineBuilder` | Builds a code span into a `Condition`, a `GameCall`, or recovered `Text`, in speech and labels alike. |
 | `CommandInLabelRule` | Reports `DLG1103` for a command with a link, image, or jump among its ancestors. |
 | `GameCallExtensions.Canonical` | Writes a game call in its standard form, as a script spells it, for a message to show. |
@@ -284,8 +284,8 @@ the command is inside one.
 | A code span that is not a game call | `DLG1102` once, from `GameCallBuilder`; recovered as literal text. |
 | Two commands in one label | Two `DLG1103`. |
 | A soft break in a label | A space. |
-| A linked image, and a query in its alt text | Restored to text as a whole. |
-| A link inside a scene heading | Its label follows this note. A query there does not count toward the scene's anchor, as a game call written directly in a heading does not. |
+| A linked image with a query in its alt text | The label carries the image. Its alt text carries the query. |
+| A link inside a scene heading | A query directly in the label drops out of the anchor. An image in that label stays literal, including any calls in its alt text. |
 | An escaped backtick in a label | Text; no code span is built. |
 
 ## Integration
@@ -319,7 +319,7 @@ One input, one expected output, at the smallest unit that owns the behavior.
 | Unit | What it pins |
 | --- | --- |
 | `InlineBuilder` | A code span in a link label and in alt text builds a `Query`, a command, or a `Condition`. A malformed one reports `DLG1102` once. |
-| `LabelInlinePolicy` | It supports a code span, and still restores a link, an image, and a soft break to text. |
+| `LabelInlinePolicy` | Link labels and alt text allow code spans and reject links and soft breaks. Only link labels in speech and jumps allow images. |
 | `CommandInLabelRule` | It reports a command in a link, image, or jump label, including inside emphasis. It stays silent for a command in speech, beside a link, before a jump, or in an option's own words, and for any query. |
 | `GameCallExtensions` | `Canonical` writes a query, a default command, and a named command with and without arguments in their standard form. |
 | Compilation (`GameCallInLabelCompilationTests`) | A menu option's label and a divert's label each carry a `QueryFragment`. A command or a condition in a label fails the compile with its code at the code span. A query in a scene heading's link drops out of the scene's anchor. |

@@ -19,14 +19,16 @@ internal static class TranspilerBuilderFactory
 
     public static InlineLeafBuilder InlineLeafBuilder() => new(TagBuilder());
 
-    public static InlineBuilder InlineBuilder() => InlineBuilder(new LabelInlinePolicy());
-
-    public static InlineBuilder InlineBuilder(IInlinePolicy labelPolicy) =>
-        new(InlineLeafBuilder(), GameCallBuilder(), labelPolicy);
+    public static InlineBuilder InlineBuilder(bool allowLinkedImages = true) =>
+        new(
+            InlineLeafBuilder(), GameCallBuilder(),
+            new LabelInlinePolicy(allowImages: allowLinkedImages),
+            new LabelInlinePolicy());
 
     public static LineBuilder LineBuilder() => new(SpeakerBuilder(), InlineBuilder());
 
-    public static BlockBuilder BlockBuilder() => new(InlineBuilder(), LineBuilder());
+    public static BlockBuilder BlockBuilder() =>
+        new(InlineBuilder(allowLinkedImages: false), LineBuilder());
 
     public static ControlBlockBuilder ControlBlockBuilder() => new(BlockBuilder());
 
