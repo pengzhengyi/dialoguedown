@@ -26,7 +26,7 @@
     <PackageVersion Include="Superpower"                                            Version="3.2.1" />
     <PackageVersion Include="Tomlyn"                                                Version="2.11.1" />
     <PackageVersion Include="Generator.Equals"                                      Version="4.1.0" />
-    <PackageVersion Include="Generator.Equals.Runtime"                              Version="4.1.0" />
+    <PackageVersion Include="Generator.Equals.Runtime"                              Version="5.0.0" />
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection"              Version="10.0.15" />
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.15" />
   </ItemGroup>
